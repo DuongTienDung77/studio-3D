@@ -1,0 +1,1344 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>NEONMESH Studio — AI 3D Generator (BYOK)</title>
+<meta name="description" content="Studio AI tạo model 3D từ prompt/ảnh — Gemini Agent + Tripo 3D, BYOK, chạy tĩnh trên Vercel.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#04060c; --panel:rgba(10,16,30,.85); --panel2:rgba(15,23,42,.92);
+  --line:rgba(0,229,255,.16); --line2:rgba(0,229,255,.38);
+  --cyan:#00e5ff; --mag:#ff2bd6; --vio:#7c4dff; --ok:#00ffa3; --bad:#ff5470; --warn:#ffb44d;
+  --txt:#d9e6ff; --dim:#8195b8; --mono:'Orbitron',monospace; --body:'Be Vietnam Pro',system-ui,sans-serif;
+}
+html,body{height:100%}
+body{font-family:var(--body);background:var(--bg);color:var(--txt);overflow:hidden;font-size:14px}
+body::before{content:'';position:fixed;inset:0;z-index:-2;background:
+ radial-gradient(60vw 60vh at 15% 10%,rgba(0,229,255,.10),transparent 60%),
+ radial-gradient(50vw 50vh at 85% 90%,rgba(255,43,214,.08),transparent 60%),
+ radial-gradient(70vw 70vh at 60% 45%,rgba(124,77,255,.07),transparent 65%)}
+body::after{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;
+ background-image:linear-gradient(rgba(0,229,255,.03) 1px,transparent 1px),linear-gradient(90deg,rgba(0,229,255,.03) 1px,transparent 1px);
+ background-size:44px 44px}
+::-webkit-scrollbar{width:8px;height:8px}
+::-webkit-scrollbar-thumb{background:linear-gradient(180deg,rgba(0,229,255,.35),rgba(124,77,255,.35));border-radius:8px}
+::-webkit-scrollbar-track{background:transparent}
+::selection{background:rgba(0,229,255,.3)}
+button{font-family:var(--body);cursor:pointer;color:var(--txt)}
+input,textarea,select{font-family:var(--body);color:var(--txt)}
+a{color:var(--cyan);text-decoration:none}
+a:hover{text-shadow:0 0 8px rgba(0,229,255,.6)}
+
+/* ===== TOPBAR ===== */
+#topbar{height:54px;display:flex;align-items:center;gap:12px;padding:0 14px;border-bottom:1px solid var(--line);background:rgba(5,9,18,.78);backdrop-filter:blur(14px);position:relative;z-index:50}
+.brand{font-family:var(--mono);font-weight:700;letter-spacing:3px;font-size:14px;color:#fff;display:flex;align-items:center;gap:9px;white-space:nowrap;overflow:hidden}
+.brand .glyph{width:27px;height:27px;flex:0 0 27px;border:1px solid var(--line2);border-radius:7px;display:grid;place-items:center;color:var(--cyan);font-size:13px;box-shadow:0 0 14px rgba(0,229,255,.35),inset 0 0 10px rgba(0,229,255,.15)}
+.brand .bt{display:flex;flex-direction:column;line-height:1.15}
+.brand em{font-style:normal;color:var(--mag)}
+.brand small{font-size:8.5px;letter-spacing:1.6px;color:var(--dim);font-weight:500}
+.top-status{margin-left:auto;display:flex;align-items:center;gap:9px}
+#balanceChip{display:none;align-items:center;gap:6px;border:1px solid rgba(0,255,163,.35);background:rgba(0,255,163,.06);color:var(--ok);border-radius:99px;padding:5px 12px;font-family:var(--mono);font-size:10.5px;letter-spacing:.5px;white-space:nowrap}
+#balanceChip.show{display:flex}
+#balanceChip .gem{color:var(--cyan)}
+.keydot{width:9px;height:9px;border-radius:50%;background:#37415c;box-shadow:inset 0 0 3px rgba(0,0,0,.6);flex:0 0 9px}
+.keydot.on{background:var(--ok);box-shadow:0 0 10px var(--ok)}
+.keydot.on.cy{background:var(--cyan);box-shadow:0 0 10px var(--cyan)}
+.ghost-btn{background:transparent;border:1px solid var(--line);color:var(--txt);border-radius:9px;padding:6px 12px;font-size:12px;font-family:var(--mono);letter-spacing:1px;white-space:nowrap}
+.ghost-btn:hover{border-color:var(--line2);box-shadow:0 0 10px rgba(0,229,255,.2)}
+.icon-btn{width:34px;height:34px;border-radius:9px;background:transparent;border:1px solid var(--line);color:var(--txt);font-size:15px;display:grid;place-items:center;flex:0 0 34px}
+.icon-btn:hover{border-color:var(--line2);color:var(--cyan)}
+#deployBtn{border-color:rgba(255,43,214,.45);color:#ffb9ee;background:rgba(255,43,214,.08);display:flex;align-items:center;gap:6px}
+#deployBtn:hover{box-shadow:0 0 12px rgba(255,43,214,.3);border-color:var(--mag)}
+
+/* ===== LAYOUT ===== */
+#layout{display:grid;grid-template-columns:clamp(280px,23vw,345px) 1fr clamp(240px,20vw,305px);height:calc(100vh - 54px)}
+#leftPanel,#rightPanel{display:flex;flex-direction:column;min-height:0;background:var(--panel);backdrop-filter:blur(12px)}
+#leftPanel{border-right:1px solid var(--line)}
+#rightPanel{border-left:1px solid var(--line)}
+
+/* panel tabs */
+.panel-tabs{display:flex;border-bottom:1px solid var(--line);flex:0 0 auto}
+.ptab{flex:1;padding:11px 8px;background:transparent;border:0;border-bottom:2px solid transparent;font-family:var(--mono);font-size:11.5px;letter-spacing:1.2px;color:var(--dim);display:flex;align-items:center;justify-content:center;gap:7px}
+.ptab:hover{color:var(--txt)}
+.ptab.active{color:#fff;border-bottom-color:var(--cyan);background:linear-gradient(180deg,rgba(0,229,255,.09),transparent);text-shadow:0 0 10px rgba(0,229,255,.5)}
+.panel-view{display:none;flex:1;flex-direction:column;min-height:0}
+.panel-view.active{display:flex}
+
+/* ===== CHAT ===== */
+#chatLog{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:11px;min-height:0}
+.bubble{max-width:94%;padding:10px 13px;border-radius:13px;font-size:13.5px;line-height:1.55;white-space:pre-wrap;word-break:break-word}
+.bubble.user{align-self:flex-end;background:linear-gradient(135deg,rgba(0,229,255,.14),rgba(124,77,255,.14));border:1px solid rgba(0,229,255,.35);border-bottom-right-radius:4px}
+.bubble.ai{align-self:flex-start;background:rgba(20,28,48,.9);border:1px solid var(--line);border-bottom-left-radius:4px}
+.bubble.err{border-color:rgba(255,84,112,.5);background:rgba(255,84,112,.08);color:#ffc9d2}
+.tool-chip{font-size:10px;font-family:var(--mono);letter-spacing:.6px;color:var(--cyan);border:1px dashed rgba(0,229,255,.45);padding:4px 9px;border-radius:9px;align-self:flex-start;background:rgba(0,229,255,.05);max-width:94%;word-break:break-all}
+.tool-chip.mg{color:var(--mag);border-color:rgba(255,43,214,.45);background:rgba(255,43,214,.05)}
+.chat-img{max-width:170px;max-height:170px;border-radius:10px;border:1px solid var(--line);display:block;align-self:flex-start}
+.bubble .mini{font-size:11px;color:var(--dim)}
+#attachStrip{display:flex;gap:8px;padding:0 14px;flex-wrap:wrap}
+#attachStrip:empty{display:none}
+.att-item{position:relative;width:52px;height:52px;border-radius:9px;overflow:hidden;border:1px solid var(--line2)}
+.att-item img{width:100%;height:100%;object-fit:cover;display:block}
+.att-x{position:absolute;top:2px;right:2px;width:17px;height:17px;border-radius:50%;border:0;background:rgba(4,8,16,.85);color:var(--bad);font-size:10px;line-height:1;display:grid;place-items:center}
+.chat-inputbar{display:flex;align-items:flex-end;gap:8px;padding:12px 14px;border-top:1px solid var(--line);flex:0 0 auto}
+#chatInput{flex:1;background:rgba(8,13,26,.9);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:13.5px;resize:none;max-height:120px;min-height:42px;outline:none;line-height:1.45}
+#chatInput:focus{border-color:var(--line2);box-shadow:0 0 12px rgba(0,229,255,.15)}
+.round-btn{width:42px;height:42px;flex:0 0 42px;border-radius:12px;border:1px solid var(--line);background:rgba(8,13,26,.9);font-size:16px;color:var(--dim);display:grid;place-items:center}
+.round-btn:hover{color:var(--cyan);border-color:var(--line2)}
+#chatSend{background:linear-gradient(135deg,var(--cyan),var(--vio));border:0;color:#031018;font-weight:700;box-shadow:0 0 16px rgba(0,229,255,.35)}
+#chatSend:disabled{opacity:.5;box-shadow:none}
+.chat-hints{display:flex;gap:7px;padding:0 14px 12px;flex-wrap:wrap}
+.hint-chip{font-size:11px;color:var(--dim);border:1px solid var(--line);background:transparent;border-radius:99px;padding:5px 11px}
+.hint-chip:hover{color:var(--cyan);border-color:var(--line2)}
+
+/* ===== CREATE ===== */
+#createView{padding:14px;gap:12px;overflow-y:auto}
+.mode-switch{display:flex;background:rgba(8,13,26,.8);border:1px solid var(--line);border-radius:11px;padding:3px;gap:3px}
+.msw{flex:1;padding:8px 6px;border:0;background:transparent;border-radius:8px;font-family:var(--mono);font-size:11px;letter-spacing:1px;color:var(--dim)}
+.msw.active{background:linear-gradient(135deg,rgba(0,229,255,.18),rgba(124,77,255,.18));color:#fff;box-shadow:inset 0 0 0 1px var(--line2)}
+#promptInput{width:100%;min-height:112px;background:rgba(8,13,26,.9);border:1px solid var(--line);border-radius:12px;padding:11px 13px;font-size:13.5px;resize:vertical;outline:none;line-height:1.5}
+#promptInput:focus{border-color:var(--line2);box-shadow:0 0 12px rgba(0,229,255,.15)}
+#enhanceBtn{width:100%;margin-top:8px;padding:9px;border-radius:11px;border:1px solid rgba(255,43,214,.45);background:rgba(255,43,214,.07);color:#ffb9ee;font-family:var(--mono);font-size:11px;letter-spacing:1px}
+#enhanceBtn:hover{box-shadow:0 0 14px rgba(255,43,214,.3)}
+#dropZone{border:1.5px dashed rgba(0,229,255,.35);border-radius:12px;min-height:118px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:var(--dim);font-size:12.5px;text-align:center;padding:12px;cursor:pointer;transition:.2s}
+#dropZone:hover,#dropZone.over{border-color:var(--cyan);color:var(--cyan);background:rgba(0,229,255,.05);box-shadow:0 0 18px rgba(0,229,255,.12) inset}
+#dropZone .dz-ic{font-size:22px;color:var(--cyan)}
+#refWrap{position:relative;display:none}
+#refWrap.show{display:block}
+#refPreview{width:100%;max-height:190px;object-fit:contain;border-radius:12px;border:1px solid var(--line2);background:#060a14;display:block}
+#refRemove{position:absolute;top:8px;right:8px;width:26px;height:26px;border-radius:50%;border:0;background:rgba(4,8,16,.9);color:var(--bad);font-size:12px}
+.opt-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.opt label{display:block;font-size:10.5px;color:var(--dim);letter-spacing:.6px;margin-bottom:5px;font-family:var(--mono)}
+.opt select,.opt input[type=number]{width:100%;background:rgba(8,13,26,.9);border:1px solid var(--line);border-radius:9px;padding:8px 10px;font-size:12.5px;outline:none}
+.opt select:focus,.opt input:focus{border-color:var(--line2)}
+.chk-row{display:flex;gap:16px;align-items:center;grid-column:1/-1}
+.chk{display:flex;align-items:center;gap:7px;font-size:12.5px;color:var(--txt);cursor:pointer;user-select:none}
+.chk input{accent-color:var(--cyan);width:15px;height:15px;cursor:pointer}
+.primary-btn{width:100%;padding:13px;border:0;border-radius:13px;background:linear-gradient(135deg,var(--cyan),var(--vio));color:#031018;font-family:var(--mono);font-weight:700;font-size:13px;letter-spacing:1.6px;box-shadow:0 0 22px rgba(0,229,255,.35);transition:.15s}
+.primary-btn:hover{filter:brightness(1.12)}
+.primary-btn:active{transform:scale(.98)}
+.primary-btn:disabled{opacity:.55;box-shadow:none;cursor:wait}
+.cost-note{font-size:11px;color:var(--dim);line-height:1.6}
+.cost-note b{color:var(--warn)}
+
+/* ===== VIEWPORT ===== */
+#viewportWrap{position:relative;min-width:0;min-height:0;background:radial-gradient(90vw 90vh at 50% 40%,#0a1222 0%,#04060c 70%)}
+#viewportWrap::after{content:'';position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(255,255,255,.012) 0 1px,transparent 1px 3px)}
+#glCanvas{position:absolute;inset:0;width:100%;height:100%;display:block;outline:none}
+#vpEmpty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;pointer-events:none;text-align:center;padding:20px}
+#vpEmpty .ve-t{font-family:var(--mono);font-size:clamp(18px,3.4vw,30px);font-weight:900;letter-spacing:6px;color:transparent;-webkit-text-stroke:1px rgba(0,229,255,.55);animation:pulseGlow 3s ease-in-out infinite}
+#vpEmpty .ve-s{font-size:12.5px;color:var(--dim);max-width:420px;line-height:1.7}
+@keyframes pulseGlow{0%,100%{text-shadow:0 0 18px rgba(0,229,255,.15)}50%{text-shadow:0 0 34px rgba(0,229,255,.5)}}
+#vpProgress{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;pointer-events:none}
+#vpProgress.show{display:flex}
+.ring{position:relative;width:112px;height:112px;border-radius:50%;background:conic-gradient(var(--cyan) calc(var(--p,0)*1%),rgba(0,229,255,.12) 0);display:grid;place-items:center;filter:drop-shadow(0 0 14px rgba(0,229,255,.35))}
+.ring::before{content:'';position:absolute;inset:10px;border-radius:50%;background:#060a14}
+#vpPct{position:relative;font-family:var(--mono);font-size:19px;font-weight:700;color:var(--cyan)}
+#vpStatus{font-size:12.5px;color:var(--txt);letter-spacing:.4px}
+#vpQueue{font-size:11px;color:var(--dim)}
+#vpToolbar{position:absolute;top:12px;right:12px;display:flex;flex-direction:column;gap:8px;z-index:5}
+.vtbtn{width:38px;height:38px;border-radius:10px;background:rgba(8,12,24,.85);border:1px solid var(--line);backdrop-filter:blur(8px);font-size:15px;color:var(--dim);display:grid;place-items:center;transition:.15s}
+.vtbtn:hover{border-color:var(--line2);color:var(--txt)}
+.vtbtn.active{border-color:var(--cyan);color:var(--cyan);box-shadow:0 0 10px rgba(0,229,255,.3)}
+#vpName{position:absolute;top:14px;left:14px;max-width:44%;font-size:12px;font-family:var(--mono);letter-spacing:.5px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;pointer-events:none;z-index:4}
+#vpInfo{position:absolute;bottom:10px;left:14px;font-size:10.5px;font-family:var(--mono);color:var(--dim);letter-spacing:1px;pointer-events:none;z-index:4}
+#vpHint2{position:absolute;bottom:10px;right:14px;font-size:10.5px;color:rgba(129,149,184,.7);pointer-events:none;z-index:4}
+#vpDropHint{position:absolute;inset:10px;border:2px dashed var(--cyan);border-radius:14px;display:none;align-items:center;justify-content:center;background:rgba(0,229,255,.06);font-family:var(--mono);letter-spacing:2px;color:var(--cyan);z-index:9;pointer-events:none}
+#viewportWrap.dropping #vpDropHint{display:flex}
+
+/* ===== ASSETS ===== */
+.assets-head{padding:13px 14px 9px;display:flex;flex-direction:column;gap:9px;flex:0 0 auto}
+.assets-head h3{font-family:var(--mono);font-size:12px;letter-spacing:2.4px;color:#fff;display:flex;align-items:center;justify-content:space-between}
+#assetsCloseBtn{display:none}
+#assetSearch{background:rgba(8,13,26,.9);border:1px solid var(--line);border-radius:9px;padding:8px 11px;font-size:12.5px;outline:none;width:100%}
+#assetSearch:focus{border-color:var(--line2)}
+.assets-filter{display:flex;border-bottom:1px solid var(--line);flex:0 0 auto}
+.afil{flex:1;padding:8px 4px;background:transparent;border:0;border-bottom:2px solid transparent;font-size:11px;color:var(--dim);font-family:var(--mono);letter-spacing:.5px}
+.afil.active{color:var(--cyan);border-bottom-color:var(--cyan)}
+#assetList{flex:1;overflow-y:auto;padding:11px;display:grid;grid-template-columns:1fr 1fr;gap:10px;align-content:start;min-height:0}
+.acard{border:1px solid var(--line);border-radius:12px;background:rgba(12,18,34,.85);overflow:hidden;cursor:pointer;transition:.18s;position:relative}
+.acard:hover{border-color:var(--line2);transform:translateY(-2px)}
+.acard.sel{border-color:var(--cyan);box-shadow:0 0 13px rgba(0,229,255,.28)}
+.athumb{aspect-ratio:1;background:#0a0f1c center/cover no-repeat;position:relative;display:flex;align-items:center;justify-content:center}
+.athumb .ph{font-family:var(--mono);font-size:24px;color:rgba(0,229,255,.25);letter-spacing:2px}
+.astat{position:absolute;top:6px;left:6px;font-size:9px;padding:3px 8px;border-radius:99px;font-family:var(--mono);letter-spacing:.5px;backdrop-filter:blur(4px)}
+.st-success{background:rgba(0,255,163,.16);color:var(--ok);border:1px solid rgba(0,255,163,.4)}
+.st-running{background:rgba(0,229,255,.14);color:var(--cyan);border:1px solid rgba(0,229,255,.4);animation:blink 1.4s ease-in-out infinite}
+.st-queued{background:rgba(255,180,77,.14);color:var(--warn);border:1px solid rgba(255,180,77,.4)}
+.st-failed{background:rgba(255,84,112,.14);color:var(--bad);border:1px solid rgba(255,84,112,.4)}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.55}}
+.abody{padding:8px 9px 9px}
+.aname{font-size:11.5px;color:var(--txt);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ameta{font-size:9.5px;color:var(--dim);margin-top:3px;display:flex;justify-content:space-between;gap:4px}
+.abadge{font-family:var(--mono);letter-spacing:.5px}
+.aact{display:flex;gap:5px;margin-top:7px}
+.aact button{flex:1;font-size:10px;padding:5px 0;border-radius:7px;border:1px solid var(--line);background:transparent;color:var(--dim)}
+.aact button:hover{color:var(--cyan);border-color:var(--line2)}
+.aact button.danger:hover{color:var(--bad);border-color:rgba(255,84,112,.5)}
+.aact button.confirm{color:#fff;background:var(--bad);border-color:var(--bad)}
+#assetsEmpty{grid-column:1/-1;text-align:center;color:var(--dim);font-size:12px;padding:34px 12px;line-height:1.8}
+#assetsFab{display:none;position:fixed;right:14px;top:64px;z-index:45;border:1px solid var(--line2);background:rgba(8,13,26,.92);color:var(--cyan);border-radius:99px;padding:9px 15px;font-family:var(--mono);font-size:10.5px;letter-spacing:1.5px;box-shadow:0 0 16px rgba(0,229,255,.25);backdrop-filter:blur(8px)}
+
+/* ===== MODALS ===== */
+.modal-root{position:fixed;inset:0;z-index:80;display:none}
+.modal-root.show{display:block}
+.modal-backdrop{position:absolute;inset:0;background:rgba(2,4,10,.72);backdrop-filter:blur(6px)}
+.modal-card{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:min(560px,94vw);max-height:88vh;overflow-y:auto;background:var(--panel2);border:1px solid var(--line2);border-radius:18px;box-shadow:0 0 50px rgba(0,229,255,.15),0 30px 80px rgba(0,0,0,.6);padding:22px}
+.modal-card.wide{width:min(760px,95vw)}
+.modal-card h2{font-family:var(--mono);font-size:15px;letter-spacing:2.5px;color:#fff;margin-bottom:4px;display:flex;align-items:center;justify-content:space-between}
+.modal-card h2 .xbtn{width:30px;height:30px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--dim);font-size:13px}
+.modal-card h2 .xbtn:hover{color:var(--bad);border-color:rgba(255,84,112,.5)}
+.msub{font-size:11.5px;color:var(--dim);margin-bottom:16px;line-height:1.6}
+.sec{border:1px solid var(--line);border-radius:14px;padding:15px;margin-bottom:14px;background:rgba(10,16,30,.5)}
+.sec-h{display:flex;align-items:center;gap:9px;margin-bottom:11px}
+.sec-h .dot{width:10px;height:10px;border-radius:3px;flex:0 0 10px}
+.sec-h .dot.cy{background:var(--cyan);box-shadow:0 0 9px var(--cyan)}
+.sec-h .dot.mg{background:var(--mag);box-shadow:0 0 9px var(--mag)}
+.sec-h .dot.vi{background:var(--vio);box-shadow:0 0 9px var(--vio)}
+.sec-h b{font-family:var(--mono);font-size:12px;letter-spacing:1.6px;color:#fff}
+.sec-h .lnk{margin-left:auto;font-size:10.5px}
+.keyrow{display:flex;gap:8px}
+.keyrow input{flex:1;background:rgba(6,10,20,.92);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:12.5px;outline:none;min-width:0}
+.keyrow input:focus{border-color:var(--line2)}
+.keyrow .eye{width:40px;flex:0 0 40px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--dim);font-size:13px}
+.keyrow .eye:hover{color:var(--cyan)}
+.kstate{font-size:10.5px;color:var(--dim);margin-top:7px;font-family:var(--mono);letter-spacing:.3px;word-break:break-all}
+.kstate.ok{color:var(--ok)}
+.btnrow{display:flex;gap:7px;margin-top:9px;flex-wrap:wrap}
+.btnrow button{flex:1;min-width:70px;padding:8px 6px;border-radius:9px;font-size:11px;font-family:var(--mono);letter-spacing:.5px;border:1px solid var(--line);background:transparent;color:var(--txt);display:flex;align-items:center;justify-content:center;gap:5px}
+.btnrow button:hover{border-color:var(--line2)}
+.btnrow .b-save{border-color:rgba(0,255,163,.4);color:var(--ok)}
+.btnrow .b-save:hover{box-shadow:0 0 10px rgba(0,255,163,.2)}
+.btnrow .b-copy{border-color:rgba(0,229,255,.4);color:var(--cyan)}
+.btnrow .b-del{border-color:rgba(255,84,112,.4);color:var(--bad)}
+.btnrow .b-del:hover{box-shadow:0 0 10px rgba(255,84,112,.2)}
+.btnrow .b-test{border-color:rgba(255,43,214,.4);color:var(--mag)}
+.frow{margin-top:11px}
+.frow label{display:block;font-size:10.5px;color:var(--dim);font-family:var(--mono);letter-spacing:.6px;margin-bottom:5px}
+.frow input,.frow select{width:100%;background:rgba(6,10,20,.92);border:1px solid var(--line);border-radius:10px;padding:9px 12px;font-size:12.5px;outline:none}
+.frow input:focus{border-color:var(--line2)}
+.radio-row{display:flex;flex-direction:column;gap:8px;margin-top:4px}
+.radio-row .r{display:flex;align-items:center;gap:9px;font-size:12.5px;cursor:pointer}
+.radio-row input{accent-color:var(--cyan);width:15px;height:15px;flex:0 0 15px}
+.radio-row .sub{display:flex;gap:8px;margin-left:24px}
+.radio-row .sub input{flex:1;background:rgba(6,10,20,.92);border:1px solid var(--line);border-radius:9px;padding:8px 11px;font-size:12px;outline:none}
+.radio-row .sub input:disabled{opacity:.45}
+.privacy{font-size:10.5px;color:var(--dim);line-height:1.7;border-top:1px dashed var(--line);padding-top:12px;margin-top:4px}
+.privacy b{color:var(--ok)}
+
+/* deploy modal */
+.dtabs{display:flex;gap:7px;margin-bottom:14px;flex-wrap:wrap}
+.dtab{padding:8px 13px;border-radius:9px;border:1px solid var(--line);background:transparent;font-family:var(--mono);font-size:11px;letter-spacing:.6px;color:var(--dim)}
+.dtab.active{color:var(--cyan);border-color:var(--line2);background:rgba(0,229,255,.07)}
+.steps{display:flex;flex-direction:column;gap:11px}
+.step{display:flex;gap:11px;align-items:flex-start}
+.step .n{width:24px;height:24px;flex:0 0 24px;border-radius:8px;background:linear-gradient(135deg,var(--cyan),var(--vio));color:#031018;font-weight:700;font-size:12px;display:grid;place-items:center;font-family:var(--mono)}
+.step p{font-size:12.5px;line-height:1.65;color:var(--txt)}
+.step p b{color:var(--cyan)}
+.step p code{background:rgba(0,229,255,.09);border:1px solid var(--line);border-radius:5px;padding:1px 6px;font-size:11px;color:var(--cyan)}
+.codebox{background:#050a14;border:1px solid var(--line);border-radius:12px;padding:13px;max-height:44vh;overflow:auto}
+.codebox pre{font-family:'Courier New',monospace;font-size:11px;line-height:1.55;color:#9fd8e8;white-space:pre}
+.dopen{display:inline-flex;align-items:center;gap:8px;margin-top:14px;padding:11px 18px;border-radius:11px;border:0;background:linear-gradient(135deg,var(--mag),var(--vio));color:#fff;font-family:var(--mono);font-size:12px;letter-spacing:1.2px;box-shadow:0 0 18px rgba(255,43,214,.3);text-decoration:none}
+.dopen:hover{filter:brightness(1.1)}
+
+/* vault viewer */
+#vaultModal .codebox{max-height:56vh}
+.copy-big{width:100%;margin-top:10px;padding:10px;border-radius:10px;border:1px solid rgba(0,229,255,.45);background:rgba(0,229,255,.07);color:var(--cyan);font-family:var(--mono);font-size:11.5px;letter-spacing:1px}
+
+/* ===== TOASTS ===== */
+#toasts{position:fixed;bottom:18px;right:18px;z-index:120;display:flex;flex-direction:column;gap:9px;max-width:min(360px,90vw)}
+.toast{padding:11px 15px;border-radius:12px;font-size:12.5px;line-height:1.5;background:rgba(10,16,30,.95);border:1px solid var(--line2);box-shadow:0 8px 30px rgba(0,0,0,.5);animation:tin .25s ease}
+.toast.ok{border-color:rgba(0,255,163,.5);color:#c9ffe9}
+.toast.err{border-color:rgba(255,84,112,.55);color:#ffd3da}
+.toast.warn{border-color:rgba(255,180,77,.55);color:#ffe9c9}
+.toast.info{border-color:rgba(0,229,255,.5);color:#d3f6ff}
+@keyframes tin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+/* ===== MOBILE ===== */
+#mobileTabs{display:none}
+@media (min-width:761px) and (max-width:1100px){
+  #layout{grid-template-columns:clamp(280px,27vw,345px) 1fr}
+  #rightPanel{position:fixed;right:0;top:54px;bottom:0;width:min(330px,86vw);transform:translateX(102%);transition:.25s;z-index:60;box-shadow:-14px 0 44px rgba(0,0,0,.55);background:rgba(8,13,26,.97)}
+  body.assets-open #rightPanel{transform:none}
+  #assetsFab{display:block}
+  #assetsCloseBtn{display:grid}
+}
+@media (max-width:760px){
+  #layout{display:block;height:calc(100vh - 100px);position:relative}
+  #viewportWrap{position:absolute;inset:0}
+  .brand{font-size:11px;letter-spacing:1.5px}
+  .top-status{gap:6px}
+  #mobileTabs{display:flex;position:fixed;bottom:0;left:0;right:0;height:46px;border-top:1px solid var(--line);background:rgba(5,9,18,.92);backdrop-filter:blur(12px);z-index:70}
+  #mobileTabs button{flex:1;border:0;background:transparent;font-family:var(--mono);font-size:10.5px;letter-spacing:1.4px;color:var(--dim);display:flex;align-items:center;justify-content:center;gap:6px}
+  #mobileTabs button.active{color:var(--cyan);text-shadow:0 0 10px rgba(0,229,255,.6)}
+  #leftPanel,#rightPanel{position:absolute;inset:0;z-index:40;display:none;background:rgba(7,11,22,.98)}
+  body[data-mobile-view="chat"] #leftPanel{display:flex}
+  body[data-mobile-view="assets"] #rightPanel{display:flex}
+  .brand small{display:none}
+  #deployBtn span.dlbl{display:none}
+  #assetList{grid-template-columns:1fr 1fr}
+  .modal-card{padding:18px 15px}
+  #vpToolbar{flex-direction:row;top:auto;bottom:44px;right:10px}
+}
+</style>
+</head>
+<body data-mobile-view="viewport">
+
+<header id="topbar">
+  <div class="brand">
+    <span class="glyph">&#9670;</span>
+    <span class="bt"><span>NEON<em>MESH</em> STUDIO</span><small data-i18n="brand_sub">PROMPT &#8594; 3D CINEMATIC ASSETS</small></span>
+  </div>
+  <div class="top-status">
+    <button id="balanceChip" title="Tripo balance — click to refresh"><span class="gem">&#9672;</span><span id="balanceText">&mdash;</span></button>
+    <span class="keydot" id="keyGemDot" data-i18n-title="dot_gem"></span>
+    <span class="keydot cy" id="keyTripoDot" data-i18n-title="dot_tripo"></span>
+    <button id="langBtn" class="ghost-btn" title="Tieng Viet / English">EN</button>
+    <button id="deployBtn" class="ghost-btn" data-i18n-title="deploy_title"><span>&#9651;</span><span class="dlbl" data-i18n="deploy_btn">VERCEL</span></button>
+    <button id="settingsBtn" class="icon-btn" data-i18n-title="settings_title">&#9881;</button>
+  </div>
+</header>
+
+<div id="layout">
+
+  <!-- ================= LEFT : CHAT + CREATE ================= -->
+  <aside id="leftPanel">
+    <div class="panel-tabs">
+      <button class="ptab active" id="tabChat">&#128172; <span data-i18n="tab_chat">AGENT</span></button>
+      <button class="ptab" id="tabCreate">&#10022; <span data-i18n="tab_create">CREATE 3D</span></button>
+    </div>
+
+    <div class="panel-view active" id="chatView">
+      <div id="chatLog"></div>
+      <div id="attachStrip"></div>
+      <div class="chat-inputbar">
+        <button class="round-btn" id="chatAttachBtn" data-i18n-title="attach_title">&#128206;</button>
+        <textarea id="chatInput" rows="1" data-i18n-ph="chat_ph" placeholder="Mo ta vat the... /balance de xem so du"></textarea>
+        <button class="round-btn" id="chatSend">&#10148;</button>
+      </div>
+      <div class="chat-hints">
+        <button class="hint-chip" data-hint="robot mecha dinosaur, glowing energy core, cinematic PBR texture">🦾 mecha</button>
+        <button class="hint-chip" data-hint="cute chibi cat wizard with tiny hat, stylized, game-ready">🐱 chibi</button>
+        <button class="hint-chip" data-hint="ancient rune sword, worn silver blade, ornate handle, 4k texture">⚔️ sword</button>
+        <button class="hint-chip" data-cmd="/balance">&#9672; /balance</button>
+      </div>
+      <input type="file" id="chatFile" accept="image/*" multiple hidden>
+    </div>
+
+    <div class="panel-view" id="createView">
+      <div class="mode-switch">
+        <button class="msw active" id="msText" data-i18n="ms_text">&#120143; TEXT &rarr; 3D</button>
+        <button class="msw" id="msImage">&#128444; IMAGE &rarr; 3D</button>
+      </div>
+      <textarea id="promptInput" data-i18n-ph="prompt_ph" placeholder="Mo ta chi tiet vat the 3D ban muon tao..."></textarea>
+      <button id="enhanceBtn">&#10024; <span data-i18n="enhance_btn">GEMINI NANG CAP PROMPT</span></button>
+      <div id="refWrap">
+        <img id="refPreview" alt="reference">
+        <button id="refRemove">&#10005;</button>
+      </div>
+      <div id="dropZone" data-i18n="drop_zone">
+        <span class="dz-ic">&#10530;</span>
+        <span data-i18n="drop_zone_txt">Keo tha anh vao day hoac bam de chon</span>
+      </div>
+      <div class="opt-grid">
+        <div class="opt"><label data-i18n="opt_quality">CHAT LUONG</label>
+          <select id="optQuality"><option value="standard">standard</option><option value="detailed" selected>detailed</option></select>
+        </div>
+        <div class="opt"><label data-i18n="opt_model">MODEL VERSION</label>
+          <select id="optModel"><option value="v3.1-20260211" selected>v3.1-20260211</option><option value="P1-20260311">P1-20260311</option><option value="P2-20260801">P2-20260801</option></select>
+        </div>
+        <div class="opt"><label data-i18n="opt_face">FACE LIMIT</label>
+          <input type="number" id="optFace" min="50" max="20000" step="100" placeholder="auto">
+        </div>
+        <div class="chk-row">
+          <label class="chk"><input type="checkbox" id="optTexture" checked> texture</label>
+          <label class="chk"><input type="checkbox" id="optPbr" checked> PBR</label>
+        </div>
+      </div>
+      <button class="primary-btn" id="createBtn">&#9889; <span data-i18n="create_btn">TAO MODEL 3D</span></button>
+      <p class="cost-note" data-i18n="cost_note">Tien duoc tru truc tiep tu tai khoan Tripo cua ban (BYOK). Chat luong <b>detailed</b> ton nhieu credit hon <b>standard</b>.</p>
+      <input type="file" id="createFile" accept="image/*" hidden>
+    </div>
+  </aside>
+
+  <!-- ================= CENTER : 3D VIEWPORT ================= -->
+  <section id="viewportWrap">
+    <canvas id="glCanvas"></canvas>
+    <div id="vpEmpty">
+      <div class="ve-t">NEONMESH</div>
+      <div class="ve-s" data-i18n="vp_empty">Nhap prompt ben trai hoac keo-tha file .glb vao day. Agent Gemini se viet prompt chuyen nghiep roi gui Tripo tao model 3D.</div>
+    </div>
+    <div id="vpProgress">
+      <div class="ring" id="vpRing"><span id="vpPct">0%</span></div>
+      <div id="vpStatus">&mdash;</div>
+      <div id="vpQueue"></div>
+    </div>
+    <div id="vpName"></div>
+    <div id="vpInfo"></div>
+    <div id="vpHint2">Orbit &middot; Scroll zoom</div>
+    <div id="vpToolbar">
+      <button class="vtbtn" id="vtWire" data-i18n-title="vt_wire">&#9641;</button>
+      <button class="vtbtn" id="vtSpin" data-i18n-title="vt_spin">&#10227;</button>
+      <button class="vtbtn" id="vtShot" data-i18n-title="vt_shot">&#128247;</button>
+      <button class="vtbtn" id="vtReset" data-i18n-title="vt_reset">&#8962;</button>
+      <button class="vtbtn" id="vtFull" data-i18n-title="vt_full">&#9974;</button>
+    </div>
+    <div id="vpDropHint" data-i18n="vp_drop">THA FILE .GLB DE XEM</div>
+  </section>
+
+  <!-- ================= RIGHT : ASSETS ================= -->
+  <aside id="rightPanel">
+    <div class="assets-head">
+      <h3><span data-i18n="assets_h">&#9635; ASSET LIBRARY</span><button class="xbtn icon-btn" id="assetsCloseBtn">&#10005;</button></h3>
+      <input id="assetSearch" data-i18n-ph="search_ph" placeholder="Tim theo ten / prompt...">
+    </div>
+    <div class="assets-filter">
+      <button class="afil active" data-f="all" data-i18n="f_all">ALL</button>
+      <button class="afil" data-f="success" data-i18n="f_ok">READY</button>
+      <button class="afil" data-f="running" data-i18n="f_run">RUNNING</button>
+      <button class="afil" data-f="failed" data-i18n="f_fail">FAILED</button>
+    </div>
+    <div id="assetList"><div id="assetsEmpty" data-i18n="assets_empty">Chua co asset nao.<br>Hoan thanh model dau tien o panel ben trai!</div></div>
+  </aside>
+</div>
+
+<button id="assetsFab">&#9635; ASSETS</button>
+
+<nav id="mobileTabs">
+  <button data-mv="viewport" class="active">&#9678; <span data-i18n="mv_view">VIEW</span></button>
+  <button data-mv="chat">&#128172; <span data-i18n="mv_chat">CHAT</span></button>
+  <button data-mv="assets">&#9635; <span data-i18n="mv_assets">ASSETS</span></button>
+</nav>
+
+<!-- ================= SETTINGS / KEY VAULT ================= -->
+<div class="modal-root" id="settingsModal">
+  <div class="modal-backdrop" data-close></div>
+  <div class="modal-card wide">
+    <h2>&#128273; <span data-i18n="set_h">KEY VAULT &amp; CAI DAT</span><button class="xbtn" data-close>&#10005;</button></h2>
+    <p class="msub" data-i18n="set_sub">BYOK — key chi luu tren may cua ban (localStorage, ma hoa nhe). Moi ban dan key vao, bam LUU. Nut DÁN doc clipboard, CHÉP copy ra, XÓA xoa sach. Bam doi dot tren thanh dieu khien de kiem tra key da luu chua.</p>
+
+    <div class="sec" data-provider="gemini">
+      <div class="sec-h"><span class="dot cy"></span><b>GEMINI</b><a class="lnk" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey &#8599;</a></div>
+      <div class="keyrow"><input type="password" class="keyin" placeholder="AIza..." autocomplete="off" spellcheck="false"><button class="eye" data-i18n-title="eye_t">&#128065;</button></div>
+      <div class="kstate"></div>
+      <div class="btnrow">
+        <button class="b-paste" data-i18n="b_paste">&#128203; DÁN</button>
+        <button class="b-save" data-i18n="b_save">&#128190; LƯU</button>
+        <button class="b-copy" data-i18n="b_copy">&#128196; CHÉP</button>
+        <button class="b-del" data-i18n="b_del">&#128465; XÓA</button>
+        <button class="b-test" data-i18n="b_test">&#9889; TEST</button>
+      </div>
+    </div>
+
+    <div class="sec" data-provider="tripo">
+      <div class="sec-h"><span class="dot cy"></span><b>TRIPO 3D</b><a class="lnk" href="https://studio.tripo3d.ai" target="_blank" rel="noopener">studio.tripo3d.ai &#8599;</a></div>
+      <div class="keyrow"><input type="password" class="keyin" placeholder="tsk_..." autocomplete="off" spellcheck="false"><button class="eye" data-i18n-title="eye_t">&#128065;</button></div>
+      <div class="kstate"></div>
+      <div class="btnrow">
+        <button class="b-paste" data-i18n="b_paste">&#128203; DÁN</button>
+        <button class="b-save" data-i18n="b_save">&#128190; LƯU</button>
+        <button class="b-copy" data-i18n="b_copy">&#128196; CHÉP</button>
+        <button class="b-del" data-i18n="b_del">&#128465; XÓA</button>
+        <button class="b-test" data-i18n="b_test">&#9889; TEST</button>
+      </div>
+    </div>
+
+    <div class="sec" data-provider="openai">
+      <div class="sec-h"><span class="dot mg"></span><b>OPENAI</b><a class="lnk" href="https://platform.openai.com/api-keys" target="_blank" rel="noopener">platform.openai.com &#8599;</a></div>
+      <div class="keyrow"><input type="password" class="keyin" placeholder="sk-..." autocomplete="off" spellcheck="false"><button class="eye" data-i18n-title="eye_t">&#128065;</button></div>
+      <div class="kstate"></div>
+      <div class="btnrow">
+        <button class="b-paste" data-i18n="b_paste">&#128203; DÁN</button>
+        <button class="b-save" data-i18n="b_save">&#128190; LƯU</button>
+        <button class="b-copy" data-i18n="b_copy">&#128196; CHÉP</button>
+        <button class="b-del" data-i18n="b_del">&#128465; XÓA</button>
+        <button class="b-test" data-i18n="b_test">&#9889; TEST</button>
+      </div>
+    </div>
+
+    <div class="sec" data-provider="deepseek">
+      <div class="sec-h"><span class="dot vi"></span><b>DEEPSEEK</b><a class="lnk" href="https://platform.deepseek.com/api_keys" target="_blank" rel="noopener">platform.deepseek.com &#8599;</a></div>
+      <div class="keyrow"><input type="password" class="keyin" placeholder="sk-..." autocomplete="off" spellcheck="false"><button class="eye" data-i18n-title="eye_t">&#128065;</button></div>
+      <div class="kstate"></div>
+      <div class="btnrow">
+        <button class="b-paste" data-i18n="b_paste">&#128203; DÁN</button>
+        <button class="b-save" data-i18n="b_save">&#128190; LƯU</button>
+        <button class="b-copy" data-i18n="b_copy">&#128196; CHÉP</button>
+        <button class="b-del" data-i18n="b_del">&#128465; XÓA</button>
+        <button class="b-test" data-i18n="b_test">&#9889; TEST</button>
+      </div>
+    </div>
+
+    <div class="sec" data-provider="claude">
+      <div class="sec-h"><span class="dot mg"></span><b>CLAUDE</b><a class="lnk" href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com &#8599;</a></div>
+      <div class="keyrow"><input type="password" class="keyin" placeholder="sk-ant-..." autocomplete="off" spellcheck="false"><button class="eye" data-i18n-title="eye_t">&#128065;</button></div>
+      <div class="kstate"></div>
+      <div class="btnrow">
+        <button class="b-paste" data-i18n="b_paste">&#128203; DÁN</button>
+        <button class="b-save" data-i18n="b_save">&#128190; LƯU</button>
+        <button class="b-copy" data-i18n="b_copy">&#128196; CHÉP</button>
+        <button class="b-del" data-i18n="b_del">&#128465; XÓA</button>
+        <button class="b-test" data-i18n="b_test">&#9889; TEST</button>
+      </div>
+    </div>
+
+    <div class="sec" data-provider="custom">
+      <div class="sec-h"><span class="dot vi"></span><b data-i18n="prov_custom">CUSTOM (OpenAI-compatible)</b></div>
+      <div class="keyrow"><input type="password" class="keyin" data-i18n-ph="key_ph" placeholder="API key..." autocomplete="off" spellcheck="false"><button class="eye" data-i18n-title="eye_t">&#128065;</button></div>
+      <div class="frow"><label data-i18n="custom_base">BASE URL</label><input type="text" id="customBase" placeholder="https://.../v1" spellcheck="false"></div>
+      <div class="frow"><label data-i18n="custom_model">MODEL CHO CHAT AGENT</label><input type="text" id="customModel" placeholder="gpt-4o-mini / glm-4-flash / ..." spellcheck="false"></div>
+      <div class="kstate"></div>
+      <div class="btnrow">
+        <button class="b-paste" data-i18n="b_paste">&#128203; DÁN</button>
+        <button class="b-save" data-i18n="b_save">&#128190; LƯU</button>
+        <button class="b-copy" data-i18n="b_copy">&#128196; CHÉP</button>
+        <button class="b-del" data-i18n="b_del">&#128465; XÓA</button>
+        <button class="b-test" data-i18n="b_test">&#9889; TEST</button>
+      </div>
+    </div>
+
+    <div class="sec">
+      <div class="sec-h"><span class="dot cy"></span><b data-i18n="sec_runtime">RUNTIME</b></div>
+      <div class="frow"><label data-i18n="proxy_lbl">PROXY URL (cuối phải là /api/ai-proxy)</label>
+        <input type="text" id="proxyUrl" value="/api/ai-proxy" spellcheck="false">
+      </div>
+      <div class="frow"><label data-i18n="gem_model_lbl">MODEL GEMINI CHO AGENT</label>
+        <select id="gemModel">
+          <option value="gemini-2.5-flash" selected>gemini-2.5-flash</option>
+          <option value="gemini-2.5-pro">gemini-2.5-pro</option>
+          <option value="gemini-2.0-flash">gemini-2.0-flash</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="sec">
+      <div class="sec-h"><span class="dot mg"></span><b data-i18n="sec_data">DU LIEU CUC BO</b></div>
+      <div class="btnrow" style="margin-top:0">
+        <button class="b-copy" id="vaultBtn" data-i18n="vault_btn">&#128273; XEM VAULT JSON</button>
+        <button class="b-del" id="wipeVault" data-i18n="wipe_btn">&#9762; XOA TOAN BO</button>
+      </div>
+      <p class="privacy" data-i18n="privacy_txt"><b>Quyen rieng tu:</b> key khong bao gio gui den server nao ngoai hang AI tuong ung (Gemini/OpenAI/DeepSeek/Claude/Tripo). Proxy Vercel chi chuyen tiep request va khong ghi log key. Xoa du lieu tracce khi bam XOA TOAN BO.</p>
+    </div>
+  </div>
+</div>
+
+<!-- ================= DEPLOY GUIDE ================= -->
+<div class="modal-root" id="deployModal">
+  <div class="modal-backdrop" data-close></div>
+  <div class="modal-card wide">
+    <h2>&#9650; <span data-i18n="dep_h">GITHUB &rarr; VERCEL</span><button class="xbtn" data-close>&#10005;</button></h2>
+    <div class="dtabs">
+      <button class="dtab active" data-dt="git">1 &middot; GITHUB</button>
+      <button class="dtab" data-dt="vercel">2 &middot; VERCEL</button>
+      <button class="dtab" data-dt="live">3 &middot; SAU KHI LIVE</button>
+    </div>
+    <div class="steps" id="dtGit">
+      <div class="step"><span class="n">1</span><p data-i18n="git_s1">Giai nen package, mo terminal trong thu muc <b>neonmesh-studio</b> (co <code>index.html</code>, <code>api/</code>, <code>vercel.json</code>).</p></div>
+      <div class="step"><span class="n">2</span><p data-i18n="git_s2">Khoi tao git va day len repo <b>duongtiendung77/studio-3D</b>:</p></div>
+      <div class="codebox"><pre>git init -b main
+git add .
+git commit -m "NEONMESH Studio — AI 3D generator (BYOK)"
+git remote add origin https://github.com/duongtiendung77/studio-3D.git
+git push -u origin main</pre></div>
+      <div class="step"><span class="n">3</span><p data-i18n="git_s3">Neu repo da co commit: bo qua <code>git init</code> va <code>remote add</code>, chi can <code>git pull origin main --allow-unrelated-histories</code> truoc khi push.</p></div>
+    </div>
+    <div class="steps" id="dtVercel" style="display:none">
+      <div class="step"><span class="n">1</span><p data-i18n="vc_s1">Mo <b>vercel.com/new</b>, bam <b>Import Git Repository</b>, chon <code>duongtiendung77/studio-3D</code>.</p></div>
+      <div class="step"><span class="n">2</span><p data-i18n="vc_s2">De nguyen settings (Framework Preset: <b>Other</b>) — KHONG can bien moi truong nao vi app dung BYOK. Bam <b>Deploy</b>.</p></div>
+      <div class="step"><span class="n">3</span><p data-i18n="vc_s3">Sau ~30s co link dang <code>https://studio-3d-xxxx.vercel.app</code>. File <code>api/ai-proxy.js</code> tu chay nhu Vercel Function tai <code>/api/ai-proxy</code> — dieu khien CORS da xu ly san.</p></div>
+      <a class="dopen" href="https://vercel.com/new" target="_blank" rel="noopener">&#9650; VERCEL.COM/NEW</a>
+    </div>
+    <div class="steps" id="dtLive" style="display:none">
+      <div class="step"><span class="n">&#9670;</span><p data-i18n="lv_s1">Mo app &rarr; bam &#9881; &rarr; dan key Gemini + Tripo &rarr; LUU &rarr; TEST. Dot mau xanh tren topbar = key san sang.</p></div>
+      <div class="step"><span class="n">&#9670;</span><p data-i18n="lv_s2">Agent chat: viet y tuong &rarr; Gemini nang cap prompt &rarr; Tripo tao task &rarr; theo doi % ngay tai viewport &rarr; model tu hien.</p></div>
+      <div class="step"><span class="n">&#9670;</span><p data-i18n="lv_s3">Mobile khong can co key LAN NUA — vault luu trong trinh duyet cua thiet bi do. Muon chuyen may, dung CHÉP + DÁN hoac XEM VAULT JSON.</p></div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= VAULT VIEWER ================= -->
+<div class="modal-root" id="vaultModal">
+  <div class="modal-backdrop" data-close></div>
+  <div class="modal-card">
+    <h2>&#128273; <span data-i18n="vault_h">VAULT JSON</span><button class="xbtn" data-close>&#10005;</button></h2>
+    <p class="msub" data-i18n="vault_sub">Ban sao du lieu da ma hoa trong localStorage cua thiet bi nay. Bam CHÉP de copy (chua key — khong share).</p>
+    <div class="codebox"><pre id="vaultPre"></pre></div>
+    <button class="copy-big" id="vaultCopyBtn">&#128196; <span data-i18n="vault_copy">CHÉP TOÀN BỘ VAULT</span></button>
+  </div>
+</div>
+
+<div id="toasts"></div>
+
+<script type="importmap">
+{"imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+
+/* ============ helpers ============ */
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const nowStr=()=>new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+
+/* ============ i18n ============ */
+const I18N={
+vi:{
+ brand_sub:'PROMPT → 3D CINEMATIC ASSETS',deploy_btn:'VERCEL',deploy_title:'Hướng dẫn đẩy GitHub + Vercel',
+ dot_gem:'Gemini key',dot_tripo:'Tripo key',settings_title:'Key Vault & Cài đặt',
+ tab_chat:'AGENT',tab_create:'TẠO 3D',attach_title:'Gắn ảnh tham chiếu',
+ chat_ph:'Mô tả... (/balance · /help)',
+ ms_text:'✦ TEXT → 3D',ms_image:'🖼 IMAGE → 3D',prompt_ph:'Mô tả chi tiết vật thể 3D bạn muốn tạo...',
+ enhance_btn:'GEMINI NÂNG CẤP PROMPT',drop_zone:'⤧',drop_zone_txt:'Kéo thả ảnh vào đây hoặc bấm để chọn',
+ opt_quality:'CHẤT LƯỢNG',opt_model:'MODEL VERSION',opt_face:'FACE LIMIT',create_btn:'TẠO MODEL 3D',
+ cost_note:'Tiền được trừ trực tiếp từ tài khoản Tripo của bạn (BYOK). <b>detailed</b> tốn nhiều credit hơn <b>standard</b>.',
+ vp_empty:'Nhập prompt bên trái hoặc kéo-thả file .glb vào đây. Agent Gemini viết prompt chuyên nghiệp rồi gửi Tripo tạo model 3D.',
+ vp_drop:'THA FILE .GLB ĐỂ XEM',vt_wire:'Wireframe',vt_spin:'Tự quay',vt_shot:'Chụp ảnh PNG',vt_reset:'Về góc nhìn gốc',vt_full:'Toàn màn hình',
+ assets_h:'▦ ASSET LIBRARY',search_ph:'Tìm theo tên / prompt...',f_all:'ALL',f_ok:'READY',f_run:'RUNNING',f_fail:'FAILED',
+ assets_empty:'Chưa có asset nào.<br>Hoàn thành model đầu tiên ở panel bên trái!',
+ mv_view:'VIEW',mv_chat:'CHAT',mv_assets:'ASSETS',
+ set_h:'KEY VAULT & CÀI ĐẶT',
+ set_sub:'BYOK — key chỉ lưu trên máy của bạn (localStorage, mã hóa nhẹ). Dán key vào ô, bấm <b>LƯU</b>. <b>DÁN</b> = dán từ clipboard, <b>CHÉP</b> = copy key ra ngoài, <b>XÓA</b> = xóa sạch, <b>TEST</b> = gọi thử API xác nhận key sống.',
+ eye_t:'Ẩn/hiện key',b_paste:'📋 DÁN',b_save:'💾 LƯU',b_copy:'📄 CHÉP',b_del:'🗑 XÓA',b_test:'⚡ TEST',
+ prov_custom:'CUSTOM (OpenAI-compatible)',key_ph:'API key...',custom_base:'BASE URL',custom_model:'MODEL CHO CHAT AGENT',
+ sec_runtime:'RUNTIME',proxy_lbl:'PROXY URL (trên Vercel giữ nguyên /api/ai-proxy)',gem_model_lbl:'MODEL GEMINI CHO AGENT',
+ sec_data:'DỮ LIỆU CỤC BỘ',vault_btn:'🔑 XEM VAULT JSON',wipe_btn:'☢ XÓA TOÀN BỘ',
+ privacy_txt:'<b>Quyền riêng tư:</b> key không bao giờ gửi đến server nào ngoài hãng AI tương ứng (Gemini/OpenAI/DeepSeek/Claude/Tripo). Proxy chỉ chuyển tiếp và không lưu key.',
+ dep_h:'GITHUB → VERCEL',
+ git_s1:'Giải nén package, mở terminal trong thư mục <b>neonmesh-studio</b> (chứa <code>index.html</code>, <code>api/</code>, <code>vercel.json</code>).',
+ git_s2:'Khởi tạo git và đẩy lên repo <b>duongtiendung77/studio-3D</b> (copy từng dòng):',
+ git_s3:'Nếu repo đã có commit sẵn (README/.gitignore): bỏ qua <code>git init</code> và <code>remote add</code>, chạy <code>git pull origin main --allow-unrelated-histories</code> trước khi push, hoặc đẩy lên nhánh khác rồi merge.',
+ vc_s1:'Mở <b>vercel.com/new</b> → <b>Import Git Repository</b> → chọn <code>duongtiendung77/studio-3D</code>.',
+ vc_s2:'Giữ nguyên settings (Framework Preset: <b>Other</b>) — không cần biến môi trường vì app dùng BYOK. Bấm <b>Deploy</b>.',
+ vc_s3:'Sau ~30s có link <code>https://studio-3d-xxxx.vercel.app</code>. <code>api/ai-proxy.js</code> tự chạy như Vercel Function tại <code>/api/ai-proxy</code>, CORS đã xử lý sẵn.',
+ lv_s1:'Mở app → bấm ⚙ → dán key Gemini + Tripo → LƯU → TEST. Chấm màu xanh trên topbar = key đã lưu.',
+ lv_s2:'Chat agent: viết ý tưởng → Gemini nâng cấp prompt → Tripo tạo task → theo dõi % ngay viewport → model tự hiện trong thư viện.',
+ lv_s3:'Máy khác chỉ cần dán lại key (hoặc dùng CHÉP / XEM VAULT JSON để chuyển nhanh). Vault là dữ liệu trình duyệt cục bộ.',
+ vault_h:'VAULT JSON',vault_sub:'Bản sao dữ liệu vault (đã giải mã) trong localStorage của thiết bị này. Bấm CHÉP để copy — chứa key, đừng chia sẻ công khai.',
+ vault_copy:'CHÉP TOÀN BỘ VAULT',
+ no_key:'(chưa có key)',key_saved:'ĐÃ LƯU:',clip_fail:'Không truy cập được clipboard — hãy bám ô nhập và Ctrl+V',paste_ok:'Đã dán từ clipboard',
+ save_empty:'Ô key đang trống',saved_ok:'Đã lưu key vào vault trên máy này',copied_ok:'Đã chép vào clipboard',deleted_ok:'Đã xóa key khỏi vault',
+ test_ok:'TEST OK —',test_fail:'TEST LỖI',test_tripo_ok:'Tripo OK — số dư {v} credit',
+ need_proxy:'Chưa cấu hình Proxy URL. Mở ⚙ đặt /api/ai-proxy (khi chạy trên Vercel).',
+ need_tripo:'Cần Tripo API key — mở ⚙ Key Vault để dán + lưu.',need_gem:'Cần Gemini API key — mở ⚙ Key Vault để dán + lưu.',
+ st_queued:'ĐỢT',st_running:'ĐANG TẠO',st_success:'SẴN SÙNG',st_failed:'LỖI',st_banned:'BỊ CHẶN',st_expired:'HẾT HẠN',
+ toast_added:'Đã thêm task vào hàng đợi',toast_fail:'Thất bại',toast_done:'Model hoàn thành — đã nạp vào viewport',
+ toast_glb:'Đang tải GLB...',toast_load_ok:'Đã nạp model',toast_lang:'Đổi ngôn ngữ: Tiếng Việt ✓',
+ enhance_ok:'Gemini đã nâng cấp prompt',enhance_fail:'Gemini lỗi',ai_err:'Agent lỗi',
+ welcome:'Chào mừng đến <b>NEONMESH Studio</b>!\nMình là agent 3D: bạn viết ý tưởng → mình nâng cấp prompt (Gemini) → gọi Tripo tạo model → model hiện ngay viewport.\n\nLệnh nhanh: <b>/balance</b> xem số dư · <b>/help</b> trợ giúp · <b>/raw</b> tạo trực tiếp không nâng cấp prompt.\nTrước tiên, mở ⚙ để dán + lưu key Gemini và Tripo nhé.',
+ tool_gem:'GEMINI · nâng cấp prompt...',tool_trip:'TRIPO · tạo task...',tool_poll:'TRIPO · đang tạo',
+ tool_img:'TRIPO · upload ảnh...',tool_fin:'TRIPO · xong',
+ c_enh:'✨ Nâng cấp prompt bằng Gemini trước khi tạo...',c_noimg:'Chưa có ảnh — chuyển sang TEXT→3D',c_ok:'Đã gửi task Tripo',
+ w_img:'[Ảnh tham chiếu #1]',bal_show:'Số dư Tripo: {v} credit (${usd}) — frozen {f}',
+ wipe_ok:'Đã xóa toàn bộ dữ liệu cục bộ',vault_empty:'Vault trống',
+ user_asset:'Asset',tasks_wait:'Đang có {n} task trong hàng đợi',
+ lang_label:'EN'
+},
+en:{
+ brand_sub:'PROMPT → 3D CINEMATIC ASSETS',deploy_btn:'VERCEL',deploy_title:'Deploy guide — GitHub + Vercel',
+ dot_gem:'Gemini key',dot_tripo:'Tripo key',settings_title:'Key Vault & Settings',
+ tab_chat:'AGENT',tab_create:'CREATE 3D',attach_title:'Attach reference image',
+ chat_ph:'Describe... (/balance · /help)',
+ ms_text:'✦ TEXT → 3D',ms_image:'🖼 IMAGE → 3D',prompt_ph:'Describe the 3D object you want...',
+ enhance_btn:'GEMINI PROMPT ENHANCER',drop_zone:'⤧',drop_zone_txt:'Drop an image here or click to browse',
+ opt_quality:'QUALITY',opt_model:'MODEL VERSION',opt_face:'FACE LIMIT',create_btn:'GENERATE 3D MODEL',
+ cost_note:'Credits are charged directly to your Tripo account (BYOK). <b>detailed</b> costs more credits than <b>standard</b>.',
+ vp_empty:'Type a prompt on the left or drop a .glb file here. The Gemini agent writes a pro prompt then sends it to Tripo.',
+ vp_drop:'DROP A .GLB FILE TO VIEW',vt_wire:'Wireframe',vt_spin:'Auto-rotate',vt_shot:'PNG screenshot',vt_reset:'Reset view',vt_full:'Fullscreen',
+ assets_h:'▦ ASSET LIBRARY',search_ph:'Search name / prompt...',f_all:'ALL',f_ok:'READY',f_run:'RUNNING',f_fail:'FAILED',
+ assets_empty:'No assets yet.<br>Finish your first model on the left panel!',
+ mv_view:'VIEW',mv_chat:'CHAT',mv_assets:'ASSETS',
+ set_h:'KEY VAULT & SETTINGS',
+ set_sub:'BYOK — keys live only on your device (localStorage, lightly encrypted). Paste a key and hit <b>SAVE</b>. <b>PASTE</b> reads the clipboard, <b>COPY</b> exports the key, <b>DELETE</b> wipes it, <b>TEST</b> pings the provider.',
+ eye_t:'Show/hide key',b_paste:'📋 PASTE',b_save:'💾 SAVE',b_copy:'📄 COPY',b_del:'🗑 DELETE',b_test:'⚡ TEST',
+ prov_custom:'CUSTOM (OpenAI-compatible)',key_ph:'API key...',custom_base:'BASE URL',custom_model:'AGENT CHAT MODEL',
+ sec_runtime:'RUNTIME',proxy_lbl:'PROXY URL (keep /api/ai-proxy on Vercel)',gem_model_lbl:'GEMINI MODEL FOR AGENT',
+ sec_data:'LOCAL DATA',vault_btn:'🔑 VIEW VAULT JSON',wipe_btn:'☢ WIPE ALL DATA',
+ privacy_txt:'<b>Privacy:</b> keys are never sent anywhere except the matching AI provider. The proxy only forwards requests and stores nothing.',
+ dep_h:'GITHUB → VERCEL',
+ git_s1:'Unzip the package, open a terminal inside the <b>neonmesh-studio</b> folder (with <code>index.html</code>, <code>api/</code>, <code>vercel.json</code>).',
+ git_s2:'Init git and push to <b>duongtiendung77/studio-3D</b> (run line by line):',
+ git_s3:'If the repo already has commits (README/.gitignore): skip <code>git init</code> + <code>remote add</code>, run <code>git pull origin main --allow-unrelated-histories</code> before pushing, or push a branch and merge.',
+ vc_s1:'Open <b>vercel.com/new</b> → <b>Import Git Repository</b> → pick <code>duongtiendung77/studio-3D</code>.',
+ vc_s2:'Keep defaults (Framework Preset: <b>Other</b>) — no env vars needed since the app is BYOK. Click <b>Deploy</b>.',
+ vc_s3:'~30s later you get <code>https://studio-3d-xxxx.vercel.app</code>. <code>api/ai-proxy.js</code> runs as a Vercel Function at <code>/api/ai-proxy</code>; CORS is handled.',
+ lv_s1:'Open the app → ⚙ → paste Gemini + Tripo keys → SAVE → TEST. Green dots on the topbar mean keys are saved.',
+ lv_s2:'Chat agent: write an idea → Gemini enhances the prompt → Tripo runs the task → watch % in the viewport → the model appears in the library.',
+ lv_s3:'On another device just paste the keys again (or use COPY / VIEW VAULT JSON to move them). The vault is local browser storage.',
+ vault_h:'VAULT JSON',vault_sub:'A copy of your (decrypted) vault from this device\'s localStorage. COPY exports it — it contains keys, don\'t share publicly.',
+ vault_copy:'COPY WHOLE VAULT',
+ no_key:'(no key)',key_saved:'SAVED:',clip_fail:'Clipboard unavailable — click the input and press Ctrl+V instead',paste_ok:'Pasted from clipboard',
+ save_empty:'Key field is empty',saved_ok:'Key saved to the on-device vault',copied_ok:'Copied to clipboard',deleted_ok:'Key deleted from vault',
+ test_ok:'TEST OK —',test_fail:'TEST FAILED',test_tripo_ok:'Tripo OK — balance {v} credits',
+ need_proxy:'Proxy URL not set. Open ⚙ and set /api/ai-proxy (on Vercel).',
+ need_tripo:'Tripo API key required — open ⚙ Key Vault to paste + save.',need_gem:'Gemini API key required — open ⚙ Key Vault to paste + save.',
+ st_queued:'QUEUED',st_running:'RUNNING',st_success:'READY',st_failed:'FAILED',st_banned:'BANNED',st_expired:'EXPIRED',
+ toast_added:'Task queued',toast_fail:'Failed',toast_done:'Model ready — loaded into the viewport',
+ toast_glb:'Loading GLB...',toast_load_ok:'Model loaded',toast_lang:'Language switched: English ✓',
+ enhance_ok:'Gemini enhanced the prompt',enhance_fail:'Gemini error',ai_err:'Agent error',
+ welcome:'Welcome to <b>NEONMESH Studio</b>!\nI\'m your 3D agent: write an idea → I enhance the prompt (Gemini) → Tripo builds the model → it appears in the viewport.\n\nCommands: <b>/balance</b> · <b>/help</b> · <b>/raw</b> (skip prompt enhancement).\nFirst, open ⚙ to paste + save your Gemini and Tripo keys.',
+ tool_gem:'GEMINI · enhancing prompt...',tool_trip:'TRIPO · creating task...',tool_poll:'TRIPO · generating',
+ tool_img:'TRIPO · uploading image...',tool_fin:'TRIPO · done',
+ c_enh:'✨ Enhancing prompt with Gemini first...',c_noimg:'No image — switched to TEXT→3D',c_ok:'Tripo task sent',
+ w_img:'[reference image #1]',bal_show:'Tripo balance: {v} credits (${usd}) — frozen {f}',
+ wipe_ok:'All local data wiped',vault_empty:'Vault is empty',
+ user_asset:'Asset',tasks_wait:'{n} task(s) in queue',
+ lang_label:'VI'
+}};
+let lang=localStorage.getItem('nm_lang')||'vi';
+const t=k=>(I18N[lang]&&I18N[lang][k])??I18N.vi[k]??k;
+function applyI18n(){
+  $$('[data-i18n]').forEach(el=>{el.innerHTML=t(el.dataset.i18n)});
+  $$('[data-i18n-ph]').forEach(el=>{el.placeholder=t(el.dataset.i18nPh)});
+  $$('[data-i18n-title]').forEach(el=>{el.title=t(el.dataset.i18nTitle)});
+  $('#langBtn').textContent=t('lang_label');
+}
+
+/* ============ state + vault (localStorage, lightly encrypted) ============ */
+const S={
+  proxyUrl:'/api/ai-proxy',
+  keys:{gemini:'',openai:'',deepseek:'',claude:'',custom:'',tripo:''},
+  customBase:'',customModel:'',gemModel:'gemini-2.5-flash',
+  assets:[],filter:'all',search:'',sel:null,
+  refImg:null,chatImgs:[],mode:'text',balance:null
+};
+const VAULT='neonmesh_vault_v1';
+let vaultSalt=localStorage.getItem('nm_salt');
+if(!vaultSalt){vaultSalt='nm'+Math.random().toString(36).slice(2)+Date.now().toString(36);localStorage.setItem('nm_salt',vaultSalt)}
+const b64e=s=>btoa(unescape(encodeURIComponent(s)));
+const b64d=s=>decodeURIComponent(escape(atob(s)));
+const xorStr=(s,k)=>s.split('').map((c,i)=>String.fromCharCode(c.charCodeAt(0)^k.charCodeAt(i%k.length))).join('');
+function saveVault(){
+  localStorage.setItem(VAULT,b64e(xorStr(JSON.stringify({keys:S.keys,customBase:S.customBase,customModel:S.customModel,gemModel:S.gemModel,proxyUrl:S.proxyUrl}),vaultSalt)));
+}
+function loadVault(){
+  try{const raw=localStorage.getItem(VAULT);if(!raw)return;
+    const o=JSON.parse(xorStr(b64d(raw),vaultSalt));
+    Object.assign(S.keys,o.keys||{});
+    S.customBase=o.customBase||'';S.customModel=o.customModel||'';
+    S.gemModel=o.gemModel||S.gemModel;S.proxyUrl=o.proxyUrl||S.proxyUrl;
+  }catch(e){console.warn('vault load failed',e)}
+}
+const maskKey=k=>k?k.slice(0,6)+'••••'+k.slice(-4)+' ('+k.length+' ch)':t('no_key');
+
+/* ============ toasts / clipboard ============ */
+function toast(msg,type='info',ms=4200){
+  const d=document.createElement('div');d.className='toast '+type;d.textContent=msg;
+  $('#toasts').appendChild(d);
+  setTimeout(()=>{d.style.opacity='0';d.style.transition='.3s';setTimeout(()=>d.remove(),320)},ms);
+}
+async function copyText(s){
+  try{await navigator.clipboard.writeText(s);return true}
+  catch(e){try{const ta=document.createElement('textarea');ta.value=s;ta.style.cssText='position:fixed;top:-99px;opacity:0';document.body.appendChild(ta);ta.select();const ok=document.execCommand('copy');ta.remove();return ok}catch(e2){return false}}
+}
+async function pasteText(){try{return await navigator.clipboard.readText()}catch(e){return null}}
+
+/* ============ proxy ============ */
+async function proxyCall(payload,asBlob=false){
+  const r=await fetch(S.proxyUrl,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+  if(asBlob){
+    if(!r.ok){let m='HTTP '+r.status;try{m=(await r.json()).error||m}catch(e){}throw new Error(m)}
+    return await r.blob();
+  }
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(j.error||('HTTP '+r.status));
+  return j;
+}
+async function llmSend(o){
+  const j=await proxyCall({provider:o.provider,model:o.model,baseUrl:o.baseUrl,apiKey:o.apiKey,systemPrompt:o.systemPrompt,userPrompt:o.userPrompt,imageDataUrl:o.imageDataUrl});
+  return j.text||'';
+}
+function needProxy(){
+  if(S.proxyUrl.startsWith('/')&&!location.protocol.startsWith('http')){
+    toast(t('need_proxy'),'warn',6000);openModal('#deployModal');return true;
+  }
+  return false;
+}
+async function tripoCall(method,path,body,file){
+  if(!S.keys.tripo){toast(t('need_tripo'),'warn');openModal('#settingsModal');throw new Error('no-tripo-key')}
+  const j=await proxyCall({provider:'tripo',apiKey:S.keys.tripo,method,path,body,file});
+  const d=j.data||{};
+  if(j.status>=400||(d.code!==undefined&&d.code!==0))throw new Error('Tripo: '+(d.message||d.error||d.msg||('HTTP '+j.status)));
+  return d;
+}
+async function tripoDownload(url){return await proxyCall({provider:'tripo',mode:'download',targetUrl:url},true)}
+
+/* ============ key management (DÁN / LƯU / CHÉP / XÓA / TEST) ============ */
+async function testProvider(p){
+  if(p==='tripo'){
+    const d=await tripoCall('GET','/v3/account/balance');
+    const bal=d.data&&d.data.balance!=null?d.data:null;
+    if(bal)updateBalanceChip(bal);
+    return t('test_tripo_ok').replace('{v}',bal?Number(bal.balance).toLocaleString():'?');
+  }
+  if(p==='gemini'){await llmSend({provider:'gemini',model:S.gemModel,apiKey:S.keys.gemini,systemPrompt:'Health check. Reply exactly: PONG',userPrompt:'ping'});return 'PONG ✓'}
+  if(p==='claude'){await llmSend({provider:'claude',model:'claude-sonnet-4-5',apiKey:S.keys.claude,systemPrompt:'Health check. Reply exactly: PONG',userPrompt:'ping'});return 'PONG ✓'}
+  if(p==='custom'){await llmSend({provider:'custom',model:S.customModel||'gpt-4o-mini',baseUrl:S.customBase,apiKey:S.keys.custom,systemPrompt:'Health check. Reply exactly: PONG',userPrompt:'ping'});return 'PONG ✓'}
+  await llmSend({provider:p,model:p==='deepseek'?'deepseek-chat':'gpt-4o-mini',apiKey:S.keys[p],systemPrompt:'Health check. Reply exactly: PONG',userPrompt:'ping'});return 'PONG ✓';
+}
+function refreshKeyState(p){
+  const sec=$('#settingsModal .sec[data-provider="'+p+'"]');if(!sec)return;
+  const st=sec.querySelector('.kstate'),v=S.keys[p];
+  st.textContent=v?t('key_saved')+' '+maskKey(v):t('no_key');
+  st.className='kstate'+(v?' ok':'');
+}
+function refreshDots(){
+  $('#keyGemDot').classList.toggle('on',!!S.keys.gemini);
+  $('#keyTripoDot').classList.toggle('on',!!S.keys.tripo);
+}
+function bindKeyUI(){
+  $$('#settingsModal .sec[data-provider]').forEach(sec=>{
+    const p=sec.dataset.provider;
+    const inp=sec.querySelector('.keyin'),st=sec.querySelector('.kstate'),eye=sec.querySelector('.eye');
+    const inpSync=()=>{inp.value=S.keys[p]||'';refreshKeyState(p)};
+    eye.addEventListener('click',()=>{inp.type=inp.type==='password'?'text':'password'});
+    sec.querySelector('.b-paste').addEventListener('click',async()=>{
+      const s=await pasteText();
+      if(s==null){inp.focus();toast(t('clip_fail'),'warn',6000);return}
+      inp.value=String(s).trim();refreshKeyState(p);toast(t('paste_ok'),'ok');
+    });
+    sec.querySelector('.b-save').addEventListener('click',()=>{
+      const v=inp.value.trim();
+      if(!v){toast(t('save_empty'),'warn');return}
+      S.keys[p]=v;saveVault();refreshKeyState(p);refreshDots();toast(t('saved_ok'),'ok');
+      if(p==='tripo')refreshBalance().catch(()=>{});
+    });
+    sec.querySelector('.b-copy').addEventListener('click',async()=>{
+      const v=inp.value.trim()||S.keys[p];
+      if(!v){toast(t('no_key'),'warn');return}
+      const ok=await copyText(v);toast(ok?t('copied_ok'):t('clip_fail'),ok?'ok':'warn',ok?3000:6000);
+    });
+    sec.querySelector('.b-del').addEventListener('click',()=>{
+      S.keys[p]='';inp.value='';inp.type='password';saveVault();refreshKeyState(p);refreshDots();
+      if(p==='tripo'){S.balance=null;$('#balanceChip').classList.remove('show')}
+      toast(t('deleted_ok'),'ok');
+    });
+    sec.querySelector('.b-test').addEventListener('click',async()=>{
+      const btn=sec.querySelector('.b-test');
+      if(!inp.value.trim()&&p!=='custom'){toast(t('no_key'),'warn');return}
+      btn.disabled=true;st.textContent='...';st.className='kstate';
+      try{
+        if(inp.value.trim()&&inp.value.trim()!==S.keys[p]){S.keys[p]=inp.value.trim();saveVault();refreshDots()}
+        const msg=await testProvider(p);
+        st.textContent=msg;st.className='kstate ok';toast(t('test_ok')+' '+p.toUpperCase(),'ok');refreshDots();
+      }catch(e){
+        st.textContent='✗ '+e.message;st.className='kstate';
+        toast(t('test_fail')+' '+p.toUpperCase()+': '+e.message,'err',7000);
+      }
+      btn.disabled=false;
+    });
+    inpSync();
+  });
+  const bindField=(sel,setter)=>{const el=$(sel);if(!el)return;el.value=S[setter];el.addEventListener('change',()=>{S[setter]=el.value.trim();saveVault()})};
+  bindField('#customBase','customBase');bindField('#customModel','customModel');bindField('#proxyUrl','proxyUrl');
+  const gm=$('#gemModel');gm.value=S.gemModel;gm.addEventListener('change',()=>{S.gemModel=gm.value;saveVault()});
+}
+
+/* ============ balance chip ============ */
+function updateBalanceChip(d){
+  if(!d||d.balance==null){$('#balanceChip').classList.remove('show');return}
+  S.balance=d;
+  const usd=d.balance_amount!=null?d.balance_amount:(d.balance/100).toFixed(2);
+  $('#balanceText').textContent=Number(d.balance).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})+' CR · $'+usd;
+  $('#balanceChip').classList.add('show');
+}
+async function refreshBalance(){
+  const d=await tripoCall('GET','/v3/account/balance');
+  if(d&&d.data)updateBalanceChip(d.data);else updateBalanceChip(d);
+}
+/* ============ modals & tabs ============ */
+function openModal(sel){$(sel).classList.add('show')}
+function closeModal(sel){$(sel).classList.remove('show')}
+function bindUI(){
+  $$('[data-close]').forEach(el=>el.addEventListener('click',()=>el.closest('.modal-root').classList.remove('show')));
+  window.addEventListener('keydown',e=>{if(e.key==='Escape')$$('.modal-root.show').forEach(m=>m.classList.remove('show'))});
+  $('#settingsBtn').addEventListener('click',()=>openModal('#settingsModal'));
+  $('#deployBtn').addEventListener('click',()=>openModal('#deployModal'));
+  $('#vaultBtn').addEventListener('click',showVault);
+  $('#vaultCopyBtn').addEventListener('click',async()=>{
+    const txt=$('#vaultPre').textContent;
+    const ok=await copyText(txt);toast(ok?t('copied_ok'):t('clip_fail'),ok?'ok':'warn');
+  });
+  $('#wipeVault').addEventListener('click',()=>{
+    localStorage.removeItem(VAULT);localStorage.removeItem('nm_assets');
+    Object.keys(S.keys).forEach(k=>S.keys[k]='');
+    S.customBase=S.customModel='';S.assets=[];
+    $$('#settingsModal .sec[data-provider]').forEach(s=>{s.querySelector('.keyin').value='';s.querySelector('.keyin').type='password';refreshKeyState(s.dataset.provider)});
+    refreshDots();renderAssets();toast(t('wipe_ok'),'ok');
+  });
+  $$('.dtabs .dtab').forEach(b=>b.addEventListener('click',()=>{
+    $$('.dtabs .dtab').forEach(x=>x.classList.toggle('active',x===b));
+    ['dtGit','dtVercel','dtLive'].forEach(id=>$('#'+id).style.display='none');
+    $('#dt'+b.dataset.dt.charAt(0).toUpperCase()+b.dataset.dt.slice(1)).style.display='flex';
+  }));
+  $('#langBtn').addEventListener('click',()=>{
+    lang=lang==='vi'?'en':'vi';localStorage.setItem('nm_lang',lang);
+    applyI18n();renderAssets();refreshKeyStates();toast(t('toast_lang'),'info');
+  });
+  $('#balanceChip').addEventListener('click',()=>refreshBalance().catch(e=>toast(e.message,'err')));
+  /* panel tabs (desktop) */
+  $('#tabChat').addEventListener('click',()=>switchTab('chat'));
+  $('#tabCreate').addEventListener('click',()=>switchTab('create'));
+  /* mobile tabs */
+  $$('#mobileTabs button').forEach(b=>b.addEventListener('click',()=>{
+    $$('#mobileTabs button').forEach(x=>x.classList.toggle('active',x===b));
+    document.body.dataset.mobileView=b.dataset.mv;
+    if(b.dataset.mv==='viewport')resizeViewer();
+  }));
+  $('#assetsFab').addEventListener('click',()=>{document.body.classList.add('assets-open');renderAssets()});
+  $('#assetsCloseBtn').addEventListener('click',()=>document.body.classList.remove('assets-open'));
+  $$('.afil').forEach(b=>b.addEventListener('click',()=>{S.filter=b.dataset.f;$$('.afil').forEach(x=>x.classList.toggle('active',x===b));renderAssets()}));
+  $('#assetSearch').addEventListener('input',e=>{S.search=e.target.value.trim().toLowerCase();renderAssets()});
+  /* create panel */
+  $('#msText').addEventListener('click',()=>setMode('text'));
+  $('#msImage').addEventListener('click',()=>setMode('image'));
+  $('#enhanceBtn').addEventListener('click',enhanceCreatePrompt);
+  $('#createBtn').addEventListener('click',submitCreate);
+  $('#dropZone').addEventListener('click',()=>$('#createFile').click());
+  $('#createFile').addEventListener('change',e=>{const f=e.target.files[0];if(f)setRefImage(f)});
+  $('#refRemove').addEventListener('click',()=>{S.refImg=null;$('#refWrap').classList.remove('show');$('#dropZone').style.display='flex'});
+  /* chat */
+  $('#chatSend').addEventListener('click',sendChat);
+  $('#chatAttachBtn').addEventListener('click',()=>$('#chatFile').click());
+  $('#chatFile').addEventListener('change',async e=>{for(const f of e.target.files){if(S.chatImgs.length>=3)break;const d=await fileToDataUrl(f,1280);S.chatImgs.push(d)}renderAttach();e.target.value=''});
+  const ci=$('#chatInput');
+  ci.addEventListener('input',()=>{ci.style.height='auto';ci.style.height=Math.min(ci.scrollHeight,120)+'px'});
+  ci.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendChat()}});
+  $$('.hint-chip').forEach(b=>b.addEventListener('click',()=>{
+    if(b.dataset.cmd){ci.value=b.dataset.cmd;sendChat();return}
+    ci.value=b.dataset.hint;ci.dispatchEvent(new Event('input'));
+  }));
+  /* viewer toolbar */
+  $('#vtWire').addEventListener('click',()=>{V.wire=!V.wire;$('#vtWire').classList.toggle('active',V.wire);applyWire()});
+  $('#vtSpin').addEventListener('click',()=>{V.spin=!V.spin;$('#vtSpin').classList.toggle('active',V.spin);if(V.controls)V.controls.autoRotate=V.spin;});
+  $('#vtShot').addEventListener('click',shotPng);
+  $('#vtReset').addEventListener('click',()=>{if(V.model)frameModel()});
+  $('#vtFull').addEventListener('click',()=>{const w=$('#viewportWrap');document.fullscreenElement?document.exitFullscreen():w.requestFullscreen&&w.requestFullscreen()});
+  /* drag & drop GLB + images */
+  const vw=$('#viewportWrap');
+  ['dragover','dragenter'].forEach(ev=>vw.addEventListener(ev,e=>{e.preventDefault();vw.classList.add('dropping')}));
+  ['dragleave','drop'].forEach(ev=>vw.addEventListener(ev,e=>{e.preventDefault();vw.classList.remove('dropping')}));
+  vw.addEventListener('drop',async e=>{
+    const f=[...(e.dataTransfer.files||[])][0];if(!f)return;
+    if(/\.glb$/i.test(f.name)){await loadGlbBlob(await f.arrayBuffer(),{name:f.name});}
+    else if(f.type.startsWith('image/')){setMode('image');setRefImage(f);}
+  });
+}
+function refreshKeyStates(){$$('#settingsModal .sec[data-provider]').forEach(s=>refreshKeyState(s.dataset.provider))}
+function switchTab(w){
+  $('#tabChat').classList.toggle('active',w==='chat');$('#tabCreate').classList.toggle('active',w!=='chat');
+  $('#chatView').classList.toggle('active',w==='chat');$('#createView').classList.toggle('active',w!=='chat');
+}
+function setMode(m){
+  S.mode=m;
+  $('#msText').classList.toggle('active',m==='text');$('#msImage').classList.toggle('active',m==='image');
+  $('#dropZone').style.display=m==='image'?'flex':'none';
+  if(m==='text'&&S.refImg){S.refImg=null;$('#refWrap').classList.remove('show')}
+}
+function showVault(){
+  let raw=null;try{raw=localStorage.getItem(VAULT)}catch(e){}
+  $('#vaultPre').textContent=raw?(VAULT+' (encrypted)\n'+raw+'\n\n// decrypted:\n'+JSON.stringify({keys:Object.fromEntries(Object.entries(S.keys).map(([k,v])=>[k,v||''])),customBase:S.customBase,customModel:S.customModel,proxyUrl:S.proxyUrl},null,2)):t('vault_empty');
+  openModal('#vaultModal');
+}
+
+/* ============ chat UI ============ */
+function addBubble(cls,html){
+  const d=document.createElement('div');d.className='bubble '+cls;d.innerHTML=html;
+  $('#chatLog').appendChild(d);$('#chatLog').scrollTop=1e9;return d;
+}
+function addImageBubble(src){
+  const im=document.createElement('img');im.className='chat-img';im.src=src;
+  $('#chatLog').appendChild(im);$('#chatLog').scrollTop=1e9;
+}
+function addChip(txt,mg=false){
+  const d=document.createElement('div');d.className='tool-chip'+(mg?' mg':'');d.textContent=txt;
+  $('#chatLog').appendChild(d);$('#chatLog').scrollTop=1e9;return d;
+}
+function renderAttach(){
+  const s=$('#attachStrip');s.innerHTML='';
+  S.chatImgs.forEach((u,i)=>{
+    const d=document.createElement('div');d.className='att-item';
+    d.innerHTML='<img alt="att"><button class="att-x">✕</button>';
+    d.querySelector('img').src=u;
+    d.querySelector('.att-x').addEventListener('click',()=>{S.chatImgs.splice(i,1);renderAttach()});
+    s.appendChild(d);
+  });
+}
+function fileToDataUrl(file,max=1280){
+  return new Promise((res,rej)=>{
+    const r=new FileReader();
+    r.onload=()=>{
+      const img=new Image();
+      img.onload=()=>{
+        let{width:w,height:h}=img;const sc=Math.min(1,max/Math.max(w,h));
+        w=Math.round(w*sc);h=Math.round(h*sc);
+        const cv=document.createElement('canvas');cv.width=w;cv.height=h;
+        cv.getContext('2d').drawImage(img,0,0,w,h);
+        res(cv.toDataURL('image/jpeg',.92));
+      };
+      img.onerror=rej;img.src=r.result;
+    };
+    r.onerror=rej;r.readAsDataURL(file);
+  });
+}
+async function setRefImage(f){S.refImg=await fileToDataUrl(f,1280);$('#refPreview').src=S.refImg;$('#refWrap').classList.add('show');$('#dropZone').style.display='none'}
+function handleCmd(txt){
+  const c=txt.toLowerCase().split(/\s+/)[0];
+  if(c==='/balance'){
+    const b=addChip(t('tool_trip'),true);
+    refreshBalance().then(()=>{
+      b.remove();const d=S.balance;
+      if(d)addBubble('ai',t('bal_show').replace('{v}',Number(d.balance).toLocaleString()).replace('{usd}',d.balance_amount??(d.balance/100).toFixed(2)).replace('{f}',d.frozen??0));
+    }).catch(e=>{b.remove();addBubble('err','✗ '+e.message)});
+  }else if(c==='/help'){
+    addBubble('ai',t('welcome'));
+  }else if(c==='/raw'){
+    const p=txt.slice(4).trim();
+    if(!p){addBubble('err','✗ /raw <prompt>');return}
+    createTask({type:'text',prompt:p,quality:'standard',model:$('#optModel').value});
+  }else{
+    addBubble('err','✗ /balance · /help · /raw');
+  }
+}
+async function sendChat(){
+  const txt=$('#chatInput').value.trim();
+  const imgs=[...S.chatImgs];
+  if(!txt&&!imgs.length)return;
+  addBubble('user',esc(txt||t('w_img')));
+  imgs.forEach(u=>addImageBubble(u));
+  $('#chatInput').value='';$('#chatInput').style.height='auto';S.chatImgs=[];renderAttach();
+  if(txt.startsWith('/')){handleCmd(txt);return}
+  if(needProxy())return;
+  if(!S.keys.gemini){toast(t('need_gem'),'warn');openModal('#settingsModal');return}
+  if(!S.keys.tripo){toast(t('need_tripo'),'warn');openModal('#settingsModal');return}
+  const chip=addChip(t('tool_gem'));
+  try{
+    const en=await geminiEnhance(txt,imgs[0]||null);
+    chip.remove();
+    addBubble('ai','✨ <b>'+esc(en.title||'')+'</b>\n'+esc(en.enhanced_prompt)+(en.negative_prompt?'\n\n<span class="mini">negative: '+esc(en.negative_prompt)+'</span>':''));
+    const chip2=addChip(imgs.length?t('tool_img'):t('tool_trip'),true);
+    await createTask({type:imgs.length?'image':'text',prompt:en.enhanced_prompt,negative:en.negative_prompt||'',quality:$('#optQuality').value,model:$('#optModel').value,faceLimit:$('#optFace').value,texture:$('#optTexture').checked,pbr:$('#optPbr').checked,imageDataUrl:imgs[0]||null,chip:chip2});
+  }catch(e){
+    chip.remove();addBubble('err','✗ '+esc(e.message));toast(t('ai_err')+': '+e.message,'err',6000);
+  }
+}
+const AGENT_SYS='You are a senior 3D art director working with an AI 3D generator (Tripo). Rewrite the user idea into ONE rich English prompt (<=900 chars) covering: subject, silhouette/form, materials, textures, colors, wear/age details, art style. Also give a short negative prompt about common 3D artifacts. Reply ONLY minified JSON, no markdown: {"title":"<=30 chars","enhanced_prompt":"...","negative_prompt":"<=200 chars"}';
+async function geminiEnhance(idea,imageDataUrl){
+  const txt=await llmSend({
+    provider:'gemini',model:S.gemModel,apiKey:S.keys.gemini,
+    systemPrompt:AGENT_SYS,
+    userPrompt:(imageDataUrl?'(A reference image is attached — match it.) Idea: ':'Idea: ')+idea,
+    imageDataUrl:imageDataUrl||undefined
+  });
+  let o=null;
+  try{
+    const a=txt.indexOf('{'),b=txt.lastIndexOf('}');
+    if(a>=0&&b>a)o=JSON.parse(txt.slice(a,b+1));
+  }catch(e){}
+  if(!o||!o.enhanced_prompt)o={title:(idea||'Asset').slice(0,30),enhanced_prompt:txt.trim()||idea,negative_prompt:''};
+  return o;
+}
+
+/* ============ Tripo task create / poll ============ */
+async function uploadImage(dataUrl){
+  const [meta,b64]=dataUrl.split(',');
+  const mime=(meta.match(/data:(.*?);/)||[])[1]||'image/jpeg';
+  const d=await tripoCall('POST','/v3/files',null,{name:'reference.jpg',mime,base64:b64});
+  const dd=(d&&d.data)||d||{};
+  const tok=dd.file_token||dd.token||dd.image_token||(typeof dd==='string'?dd:'');
+  if(!tok)throw new Error('Upload OK but no file_token in response: '+JSON.stringify(dd).slice(0,200));
+  return tok;
+}
+function buildTripoBody(o){
+  const body={prompt:String(o.prompt||'').slice(0,1024),model:o.model||'v3.1-20260211'};
+  if(o.negative)body.negative_prompt=String(o.negative).slice(0,255);
+  const fl=Number(o.faceLimit);
+  if(fl>=50)body.face_limit=Math.min(fl,20000);
+  if(o.quality&&o.quality!=='standard')body.texture_quality=o.quality;
+  if(o.texture===false)body.texture=false;
+  if(o.pbr===false)body.pbr=false;
+  return body;
+}
+async function createTask(o){
+  if(needProxy())return;
+  try{
+    let path,body;
+    if(o.type==='image'){
+      if(!o.imageDataUrl){toast(t('c_noimg'),'warn');o.type='text';}
+    }
+    if(o.type==='image'){
+      const tok=await uploadImage(o.imageDataUrl);
+      path='/v3/generation/image-to-model';
+      body={input:tok};
+      if(o.quality&&o.quality!=='standard')body.texture_quality=o.quality;
+      if(o.texture===false)body.texture=false;
+      if(o.pbr===false)body.pbr=false;
+    }else{
+      path='/v3/generation/text-to-model';
+      body=buildTripoBody(o);
+    }
+    const d=await tripoCall('POST',path,body);
+    const id=(d&&d.data&&d.data.task_id)||d.task_id;
+    if(!id)throw new Error('No task_id in response: '+JSON.stringify(d).slice(0,200));
+    const asset={task_id:id,name:(o.title||o.prompt||'Asset').slice(0,42),type:o.type==='image'?'image_to_model':'text_to_model',status:'queued',progress:0,prompt:o.prompt||'',negative:o.negative||'',model_url:null,thumb:null,created_at:new Date().toISOString()};
+    S.assets.unshift(asset);persistAssets();renderAssets();updateVpProgress();
+    showVpProgress(asset);startPoll(asset);toast(t('toast_added'),'ok');
+  }catch(e){toast(t('toast_fail')+': '+e.message,'err',7000)}
+  finally{if(o.chip)o.chip.remove()}
+}
+const polls=new Map();
+function startPoll(asset){
+  if(polls.has(asset.task_id))return;
+  let fails=0;
+  const timer=setInterval(async()=>{
+    try{
+      const d=await tripoCall('GET','/v3/tasks/'+asset.task_id);
+      fails=0;
+      const td=(d&&d.data)||d||{};
+      asset.status=String(td.status||asset.status).toLowerCase();
+      asset.progress=td.progress??asset.progress??0;
+      if(td.output){
+        asset.model_url=td.output.model_url||td.output.pbr_model||td.output.model||asset.model_url;
+        asset.thumb=td.output.rendered_image_url||td.output.thumbnail||asset.thumb;
+      }
+      if(td.files_expired)asset.status='expired';
+      if(asset.status==='success'){stopPoll(asset);await onTaskDone(asset)}
+      else if(['failed','cancelled','banned','expired'].includes(asset.status)){stopPoll(asset);toast(t('st_'+(asset.status==='cancelled'?'failed':asset.status))+' — '+asset.task_id,'err',6000)}
+      renderAssets();updateVpProgress();
+    }catch(e){
+      if(++fails>=8){stopPoll(asset);toast('Polling stopped: '+e.message,'err',6000)}
+    }
+  },3000);
+  polls.set(asset.task_id,timer);
+  updateVpProgress();
+}
+function stopPoll(asset){const tm=polls.get(asset.task_id);if(tm){clearInterval(tm);polls.delete(asset.task_id)}updateVpProgress()}
+async function onTaskDone(asset){
+  refreshBalance().catch(()=>{});
+  toast(t('toast_done'),'ok');
+  try{
+    const chip=addChip(t('toast_glb'),true);
+    const blob=await tripoDownload(asset.model_url);
+    chip.remove();
+    await loadGlbBlob(await blob.arrayBuffer(),asset);
+    S.sel=asset.task_id;document.body.classList.remove('assets-open');
+    if(window.innerWidth<=760)document.body.dataset.mobileView='viewport';
+    renderAssets();toast(t('toast_load_ok'),'ok');
+  }catch(e){toast(t('toast_fail')+': '+e.message,'err',6000)}
+}
+function showVpProgress(asset){
+  $('#vpEmpty').style.display='none';
+  $('#vpName').textContent=asset.name||'';
+  $('#vpStatus').textContent=t('st_queued');
+  updateVpProgress();
+}
+function updateVpProgress(){
+  const act=S.assets.filter(a=>['queued','running'].includes(a.status));
+  const pr=$('#vpProgress');
+  if(!act.length&&!polls.size){pr.classList.remove('show');return}
+  pr.classList.add('show');
+  const cur=act[0];
+  const p=cur?Math.max(0,Math.min(100,cur.progress||0)):(polls.size?5:0);
+  $('#vpRing').style.setProperty('--p',p);
+  $('#vpPct').textContent=Math.round(p)+'%';
+  $('#vpStatus').textContent=cur?t('st_'+(cur.status==='queued'?'queued':'running')):'...';
+  $('#vpQueue').textContent=act.length>1?t('tasks_wait').replace('{n}',act.length):'';
+}
+async function submitCreate(){
+  const prompt=$('#promptInput').value.trim();
+  if(S.mode==='image'&&!S.refImg){toast(t('c_noimg'),'warn');setMode('text');return}
+  if(S.mode==='text'&&!prompt){toast(t('save_empty'),'warn');$('#promptInput').focus();return}
+  if(needProxy())return;
+  if(!S.keys.tripo){toast(t('need_tripo'),'warn');openModal('#settingsModal');return}
+  const btn=$('#createBtn');btn.disabled=true;
+  try{
+    await createTask({type:S.mode,prompt:S.mode==='image'?(prompt||S.refImg.slice(0,40)):prompt,quality:$('#optQuality').value,model:$('#optModel').value,faceLimit:$('#optFace').value,texture:$('#optTexture').checked,pbr:$('#optPbr').checked,imageDataUrl:S.refImg});
+  }finally{btn.disabled=false}
+}
+async function enhanceCreatePrompt(){
+  const prompt=$('#promptInput').value.trim();
+  if(!prompt){toast(t('save_empty'),'warn');$('#promptInput').focus();return}
+  if(!S.keys.gemini){toast(t('need_gem'),'warn');openModal('#settingsModal');return}
+  if(needProxy())return;
+  const btn=$('#enhanceBtn');btn.disabled=true;btn.textContent='...';
+  try{
+    const en=await geminiEnhance(prompt,S.refImg);
+    $('#promptInput').value=en.enhanced_prompt;
+    toast(t('enhance_ok'),'ok');
+  }catch(e){toast(t('enhance_fail')+': '+e.message,'err',6000)}
+  btn.disabled=false;btn.innerHTML='✨ <span data-i18n="enhance_btn">'+I18N[lang].enhance_btn+'</span>';
+  $('#promptInput').dispatchEvent(new Event('input'));
+}
+/* ============ 3D VIEWPORT (Three.js) ============ */
+const V={renderer:null,scene:null,cam:null,controls:null,model:null,wire:false,spin:false,loader:null};
+function initViewer(){
+  const cv=$('#glCanvas');
+  V.renderer=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true,preserveDrawingBuffer:true});
+  V.renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+  V.renderer.outputColorSpace=THREE.SRGBColorSpace;
+  V.scene=new THREE.Scene();
+  V.cam=new THREE.PerspectiveCamera(45,1,.05,300);
+  V.cam.position.set(3.4,2.6,4.6);
+  V.controls=new OrbitControls(V.cam,cv);
+  V.controls.enableDamping=true;V.controls.dampingFactor=.08;V.controls.autoRotateSpeed=2.2;
+  V.scene.add(new THREE.HemisphereLight(0xbfe8ff,0x1a1030,1.15));
+  const dl=new THREE.DirectionalLight(0x9fdcff,1.6);dl.position.set(5,8,6);V.scene.add(dl);
+  const dl2=new THREE.DirectionalLight(0xff5ad0,.5);dl2.position.set(-6,-3,-5);V.scene.add(dl2);
+  const grid=new THREE.GridHelper(12,24,0x00e5ff,0x0e1c34);
+  grid.material.transparent=true;grid.material.opacity=.28;V.scene.add(grid);
+  V.loader=new GLTFLoader();
+  resizeViewer();
+  window.addEventListener('resize',resizeViewer);
+  (function loop(){requestAnimationFrame(loop);if(!V.renderer)return;V.controls.update();V.renderer.render(V.scene,V.cam)})();
+}
+function resizeViewer(){
+  if(!V.renderer)return;
+  const w=$('#viewportWrap'),r=w.getBoundingClientRect();
+  V.renderer.setSize(r.width,r.height,false);
+  V.cam.aspect=r.width/Math.max(1,r.height);V.cam.updateProjectionMatrix();
+}
+function disposeModel(){
+  if(!V.model)return;
+  V.model.traverse(o=>{
+    if(o.geometry)o.geometry.dispose();
+    if(o.material){const ms=Array.isArray(o.material)?o.material:[o.material];ms.forEach(m=>{for(const k in m)if(m[k]&&m[k].isTexture)m[k].dispose();m.dispose()})}
+  });
+  V.scene.remove(V.model);V.model=null;
+  $('#vpEmpty').style.display='flex';$('#vpName').textContent='';$('#vpInfo').textContent='';
+}
+function applyWire(){
+  if(!V.model)return;
+  V.model.traverse(o=>{if(o.isMesh){const ms=Array.isArray(o.material)?o.material:[o.material];ms.forEach(m=>m.wireframe=V.wire)}});
+}
+async function loadGlbBlob(buf,meta){
+  try{
+    const gltf=await new Promise((res,rej)=>V.loader.parse(buf,'',res,rej));
+    disposeModel();
+    V.model=gltf.scene;
+    V.scene.add(V.model);
+    applyWire();
+    frameModel();
+    $('#vpEmpty').style.display='none';
+    $('#vpName').textContent=(meta&&meta.name)||'model.glb';
+    let tris=0;V.model.traverse(o=>{if(o.isMesh&&o.geometry)tris+=o.geometry.index?o.geometry.index.count/3:(o.geometry.attributes.position?o.geometry.attributes.position.count/3:0)});
+    $('#vpInfo').textContent=Math.round(tris).toLocaleString()+' TRIS';
+    toast(t('toast_load_ok'),'ok');
+  }catch(e){toast('GLB parse: '+e.message,'err',6000)}
+}
+function frameModel(){
+  if(!V.model)return;
+  const box=new THREE.Box3().setFromObject(V.model);
+  const c=box.getCenter(new THREE.Vector3()),s=box.getSize(new THREE.Vector3());
+  const maxDim=Math.max(s.x,s.y,s.z)||1;
+  const dist=maxDim*1.9;
+  V.cam.position.set(c.x+dist*.75,c.y+dist*.55,c.z+dist*.85);
+  V.cam.near=maxDim/100;V.cam.far=maxDim*100;V.cam.updateProjectionMatrix();
+  V.controls.target.copy(c);V.controls.update();
+}
+function shotPng(){
+  if(!V.renderer)return;
+  const cv=$('#glCanvas');
+  const url=cv.toDataURL('image/png');
+  const a=document.createElement('a');a.href=url;a.download='neonmesh-shot-'+Date.now()+'.png';a.click();
+  toast('PNG ✓','ok');
+}
+async function fetchGlb(asset){
+  if(!asset.model_url){toast(t('no_key'),'warn');return null}
+  const blob=await tripoDownload(asset.model_url);
+  return blob;
+}
+
+/* ============ ASSETS ============ */
+function persistAssets(){
+  try{localStorage.setItem('nm_assets',JSON.stringify(S.assets.slice(0,60)))}catch(e){}
+}
+function loadAssets(){
+  try{const raw=localStorage.getItem('nm_assets');if(raw)S.assets=JSON.parse(raw)||[]}
+  catch(e){S.assets=[]}
+  S.assets.forEach(a=>{if(['queued','running'].includes(a.status))startPoll(a)});
+}
+const stCls=s=>({success:'st-success',running:'st-running',queued:'st-queued',failed:'st-failed',banned:'st-failed',expired:'st-failed',cancelled:'st-failed'}[s]||'st-queued');
+function renderAssets(){
+  const list=$('#assetList');if(!list)return;
+  const q=S.search;
+  const items=S.assets.filter(a=>(S.filter==='all'||a.status===S.filter)&&(!q||((a.name||'')+' '+(a.prompt||'')).toLowerCase().includes(q)));
+  list.innerHTML='';
+  if(!items.length){
+    list.innerHTML='<div id="assetsEmpty">'+(S.assets.length?'∅':'∅<br>'+t('assets_empty'))+'</div>';
+    return;
+  }
+  items.forEach(a=>{
+    const el=document.createElement('div');
+    el.className='acard'+(S.sel===a.task_id?' sel':'');
+    const th=a.thumb?' style="background-image:url('+esc(a.thumb)+')"':'';
+    el.innerHTML=
+      '<div class="athumb"'+th+'>'+
+        (a.thumb?'':'<span class="ph">◇</span>')+
+        '<span class="astat '+stCls(a.status)+'">'+esc(t('st_'+(a.status==='cancelled'?'failed':a.status))||a.status.toUpperCase())+'</span>'+
+      '</div>'+
+      '<div class="abody">'+
+        '<div class="aname">'+esc(a.name||'Asset')+'</div>'+
+        '<div class="ameta"><span class="abadge">'+esc(a.type.replace('_to_model',''))+'</span><span>'+esc((a.created_at||'').slice(5,10))+'</span></div>'+
+        '<div class="aact">'+
+          '<button data-act="view">▶ '+t('mv_view')+'</button>'+
+          '<button data-act="glb">↓ GLB</button>'+
+          '<button data-act="del" class="danger">✕</button>'+
+        '</div>'+
+      '</div>';
+    el.addEventListener('click',async e=>{
+      const btn=e.target.closest('button');
+      if(btn){
+        e.stopPropagation();
+        const act=btn.dataset.act;
+        if(act==='del'){
+          if(!btn.classList.contains('confirm')){btn.classList.add('confirm');btn.textContent='✓?';setTimeout(()=>{btn.classList.remove('confirm');btn.textContent='✕'},2200);return}
+          stopPoll(a);S.assets=S.assets.filter(x=>x.task_id!==a.task_id);if(S.sel===a.task_id){S.sel=null;disposeModel()}
+          persistAssets();renderAssets();updateVpProgress();toast(t('deleted_ok'),'ok');return;
+        }
+        if(act==='glb'){
+          try{toast(t('toast_glb'),'info');const blob=await fetchGlb(a);
+            const u=URL.createObjectURL(blob);const dl=document.createElement('a');dl.href=u;dl.download=(a.name||'asset').replace(/[^\w-]+/g,'_')+'.glb';dl.click();
+          }catch(e2){toast(t('toast_fail')+': '+e2.message,'err',6000)}
+          return;
+        }
+      }
+      if(a.status==='success'&&a.model_url){
+        S.sel=a.task_id;renderAssets();
+        try{toast(t('toast_glb'),'info');const blob=await fetchGlb(a);await loadGlbBlob(await blob.arrayBuffer(),a);
+          document.body.classList.remove('assets-open');
+          if(window.innerWidth<=760){document.body.dataset.mobileView='viewport';$$('#mobileTabs button').forEach(x=>x.classList.toggle('active',x.dataset.mv==='viewport'))}
+        }catch(e2){toast(t('toast_fail')+': '+e2.message,'err',6000)}
+      }else{
+        S.sel=a.task_id;renderAssets();
+        updateVpProgress();
+      }
+    });
+    list.appendChild(el);
+  });
+}
+
+/* ============ INIT ============ */
+loadVault();
+applyI18n();
+bindKeyUI();
+bindUI();
+initViewer();
+loadAssets();
+renderAssets();
+switchTab('chat');
+setMode('text');
+refreshDots();
+addBubble('ai',t('welcome'));
+if(S.keys.tripo)refreshBalance().catch(()=>{});
+if(window.innerWidth<=760)document.body.dataset.mobileView='viewport';
+</script>
+</body>
+</html>
